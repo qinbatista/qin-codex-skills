@@ -94,15 +94,21 @@ Recover stopped merges, rebases and stash restores in this task. Inspect status,
 
 For rejected pushes, transport failures or failed readbacks, query the remote to see if delivery landed. Fetch and reconcile new upstream work, rerun affected checks and retry while authorized. Escalate only unresolved material ambiguity, access or authorization dependencies. Preserve both inputs and the exact recovery state and continue independent work.
 
+## Immediate local commits
+
+When the user asks to commit the current changes, make the local commit the first action after confirming the repository, branch, scope and index. Use the existing checkout and run its required commit hooks. Include all staged, unstaged and non-ignored untracked changes when the user requests all changes or the project sets that default. Honor an explicit subset and preserve other staged work. If the tree is clean, report the current HEAD.
+
+Report the local commit ID as soon as Git returns. If Git blocks the commit, report the exact reason promptly. Put fetch, rebase, optional tests, builds and unrelated work after this receipt unless the user explicitly requests a prerequisite. When a hook supports optional automatic publication, use its per-command local mode so the receipt can be returned immediately. A local-only request ends at the commit. For authorized remote delivery, then fetch, rebase unpublished commits onto the latest upstream, run applicable checks, push normally and verify the remote revision. Report a changed ID after rebase.
+
 ## Execute
 
 At start/resume, run [the AI-index gate](../management-skill/references/project-ai-index.md) for the current project before discovery. Obtain first-bootstrap consent when needed. Reference lookups skip their gate and maintenance. Recall exact project/module/file/symbol context through [Project Memory](../project-memory-skill/SKILL.md) and skip absent entries.
 
 Git changes include integration, verification, scoped commit and normally a push through the configured upstream under standing authorization. Respect project rules and explicit read-only, hold, local-only and no-push scope.
 
-Fetch and integrate the configured delivery upstream before edits, each commit and each push. In a worktree, refresh that same upstream and integrate the latest primary base before committing. Apply [linear updates](#linear-local-updates) to manual pulls, background source checks, Skill updates and delivery. If integration needs a clean tree, set aside only task-owned paths and restore their index state. Reconcile both intents and rerun affected checks after integration. [Resolve conflicts](#resolve-integration-conflicts) in the same task.
+For implementation and remote delivery, fetch and integrate the configured upstream before edits and each push. An [explicit commit request](#immediate-local-commits) takes its local snapshot first. Refresh the primary base before landing worktree commits. Apply [linear updates](#linear-local-updates) to manual pulls, background source checks, Skill updates and delivery. If integration needs a clean tree, set aside only task-owned paths and restore their index state. Reconcile both intents and rerun affected checks after integration. [Resolve conflicts](#resolve-integration-conflicts) in the same task.
 
-Reconcile root `AGENTS.md` and index scope before final verification and delivery. Use [Verify](../verify-skill/SKILL.md) at the smallest real boundary and start the whole project only if requested. Inspect exact paths and Git index. Stage only verified task changes and commit promptly. Push normally to the verified ref and keep task branches local.
+Reconcile root `AGENTS.md` and index scope before final verification and delivery. Use [Verify](../verify-skill/SKILL.md) at the smallest real boundary and start the whole project only if requested. Inspect exact paths and Git index. For implementation work without a separate commit request, stage the verified task changes and commit promptly. Push normally to the verified ref and keep task branches local.
 
 Verify committed delivery and match local delivery HEAD to a fresh remote readback unless local-only. Release integrated task branches and worktrees. Restore and verify any temporary integration stash, then drop only that exact consumed stash. Preserve unrelated stashes, branches and live checkouts. Report branch, upstream, commit and any exact pending SHA, blocker and recovery state.
 
