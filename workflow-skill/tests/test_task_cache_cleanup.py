@@ -1011,6 +1011,51 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
         self.assertFalse(child.exists(), result)
         self.assertFalse(parent.exists(), result)
 
+    def test_requested_only_delivery_closes_same_task_completed_child_before_parent(self):
+        parent = self.run_root("cascade-parent")
+        child = parent / "stage-child"
+        child.mkdir()
+        (child / "leaf.bin").write_bytes(b"leaf")
+        cleanup.register_run(self.project, "cascade-parent", child, legacy_reason="Completed child", state="complete")
+        with mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}):
+            result = cleanup.checkpoint(self.project, "cascade-parent", artifact_root=self.base, phase="delivery", current_run=parent, apply=True, requested_only=True)
+        self.assertTrue(result["requested_complete"], result)
+        self.assertFalse(child.exists())
+        self.assertFalse(parent.exists())
+
+    def test_probe_activity_short_circuits_on_active_process_before_spawning_lsof(self):
+        run = self.run_root("ps-fastpath")
+        def native(arguments, **kwargs):
+            name = Path(arguments[0]).name
+            if name == "lsof":
+                raise AssertionError("lsof must not launch when ps already found an active consumer")
+            if "pid=,state=,comm=" in arguments:
+                return subprocess.CompletedProcess(arguments, 0, "1 Ss /sbin/launchd\n", "")
+            return subprocess.CompletedProcess(arguments, 0, f"1 0 /sbin/launchd\n4242 1 python3 worker.py --run {run}\n", "")
+        with mock.patch.object(cleanup.sys, "platform", "darwin"), mock.patch.object(cleanup.shutil, "which", side_effect=lambda name: name), mock.patch.object(cleanup, "_run_command", side_effect=native):
+            result = cleanup.probe_activity(run)
+        self.assertFalse(result["safe"])
+        self.assertEqual(result["reason"], "active process references exact run")
+        self.assertEqual(result["pid"], "4242")
+
+    def test_released_retention_delivery_succeeds_even_after_historical_output_moved(self):
+        run = self.run_root("released-output")
+        (run / "kept.bin").write_bytes(b"retained")
+        delivered = self.project / "docs" / "moved-report.md"
+        delivered.parent.mkdir(parents=True, exist_ok=True)
+        delivered.write_text("report", encoding="utf-8")
+        plan = {"purpose": "Deliver then retire", "delete": ["."], "trigger": "verified-result-reported",
+                "outputs": [{"path": str(delivered), "sha256": hashlib.sha256(delivered.read_bytes()).hexdigest()}],
+                "retain": [{"path": "kept.bin", "kind": "recovery-input", "consumer": "Reviewer", "reason": "Review input", "until": "Review done"}]}
+        cleanup.plan_run(self.project, "released-output", run, plan, artifact_root=self.base)
+        rec = cleanup.touch_run(self.project, "released-output", run, state="retained", reason="Temporary review", artifact_root=self.base)
+        delivered.unlink()
+        with mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}):
+            cleanup.release_retention(self.project, "released-output", run, run_id=rec["run_id"], expected_identity=rec["identity"], reason="Review finished", artifact_root=self.base)
+            result = cleanup.checkpoint(self.project, "released-output", artifact_root=self.base, phase="delivery", current_run=run, apply=True, requested_only=True)
+        self.assertTrue(result["requested_complete"], result)
+        self.assertFalse(run.exists())
+
     @unittest.skipUnless(sys.platform == "darwin", "Darwin native volume UUID")
     def test_darwin_volume_identity_uses_getattrlist_without_subprocess(self):
         with mock.patch.object(cleanup, "_run_command", side_effect=AssertionError("must use getattrlist without diskutil subprocess")):
