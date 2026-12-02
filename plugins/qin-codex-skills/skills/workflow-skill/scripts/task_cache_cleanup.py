@@ -592,7 +592,10 @@ def touch_run(project_root, task_id, run_root, *, artifact_root=None, state="wor
             plan = record.get("cleanup_plan", {})
             if plan.get("retain"):
                 raise ValueError("handoff necessary retained files and clear the plan before delivery")
-            _verify_final_outputs(plan)
+            # Normal delivery/finish verifies planned external outputs exist; obsolete
+            # or post-retention-release retirements allow historical outputs to have moved.
+            if state == "complete" and not record.get("retention_release"):
+                _verify_final_outputs(plan)
         record.update(state=state, heartbeat=now)
         _write(record_path, record)
     return {**record, "cache_index": _refresh_cache_index(project)}
@@ -1047,30 +1050,17 @@ def probe_activity(path, *, deadline=None):
         blocked = _lsof_preflight(ps, deadline=deadline)
         if blocked:
             return blocked
-        # Inventory open handles once instead of making lsof traverse every file
-        # in a large build tree. NUL-delimited names preserve spaces/newlines.
-        opened = _run_command([lsof, "-nP", "-Fpn0"], timeout=_remaining(deadline))
-        warnings = _outside_mount_warnings(path, opened.stderr, deadline=deadline) if opened.stderr.strip() and opened.returncode in {0, 1} else []
-        if opened.returncode not in {0, 1} or warnings is None:
-            return {"safe": False, "pending": True, "reason": "open-file probe incomplete: " + opened.stderr.strip()[:300]}
-        context = {"scope_warnings": warnings} if warnings else {}
         target = str(Path(path).resolve(strict=True))
-        for field in opened.stdout.split("\0"):
-            field = field.lstrip("\n")
-            if field.startswith("n") and (field[1:] == target or field[1:].startswith(target + os.sep)):
-                return {**context, "safe": False, "reason": "active open files or working directory"}
-        if opened.stdout.strip() and "\0" not in opened.stdout:
-            return {**context, "safe": False, "pending": True, "reason": "open-file probe returned unverified field format"}
+        # Check fast process command lines (~10ms) before spawning a full-system lsof
+        # dump (~1-3s), short-circuiting immediately when another live process owns the run.
         processes = _run_command([ps, "-axo", "pid=,ppid=,command="], timeout=_remaining(deadline))
         if processes.returncode or processes.stderr.strip():
-            return {**context, "safe": False, "pending": True, "reason": "process probe incomplete"}
+            return {"safe": False, "pending": True, "reason": "process probe incomplete"}
         rows = {}
         for line in processes.stdout.splitlines():
             match = re.fullmatch(r"\s*(\d+)\s+(\d+)\s+(.+)", line)
             if match is not None:
                 rows[match[1]] = (match[2], match[3])
-        # Exclude our own direct invocation ancestors (e.g. `zsh -c "... --current-run <RUN> --apply"`).
-        # Any open handle or working directory held by an ancestor was already checked by lsof above.
         ancestors = {str(os.getpid())}
         walker = str(os.getpid())
         while walker in rows:
@@ -1080,9 +1070,22 @@ def probe_activity(path, *, deadline=None):
             ancestors.add(parent)
             walker = parent
         needles = tuple(dict.fromkeys((str(path), target)))
-        for pid, (_parent, command) in rows.items():
-            if pid not in ancestors and any(_command_references_path(command, needle) for needle in needles):
-                return {**context, "safe": False, "reason": "active process references exact run", "pid": pid}
+        for pid, row in rows.items():
+            if pid not in ancestors and any(_command_references_path(row[1], needle) for needle in needles):
+                return {"safe": False, "reason": "active process references exact run", "pid": pid}
+        # Inventory open handles once instead of making lsof traverse every file
+        # in a large build tree. NUL-delimited names preserve spaces/newlines.
+        opened = _run_command([lsof, "-nP", "-Fpn0"], timeout=_remaining(deadline))
+        warnings = _outside_mount_warnings(path, opened.stderr, deadline=deadline) if opened.stderr.strip() and opened.returncode in {0, 1} else []
+        if opened.returncode not in {0, 1} or warnings is None:
+            return {"safe": False, "pending": True, "reason": "open-file probe incomplete: " + opened.stderr.strip()[:300]}
+        context = {"scope_warnings": warnings} if warnings else {}
+        for field in opened.stdout.split("\0"):
+            field = field.lstrip("\n")
+            if field.startswith("n") and (field[1:] == target or field[1:].startswith(target + os.sep)):
+                return {**context, "safe": False, "reason": "active open files or working directory"}
+        if opened.stdout.strip() and "\0" not in opened.stdout:
+            return {**context, "safe": False, "pending": True, "reason": "open-file probe returned unverified field format"}
         return {**context, "safe": True, "reason": "native open-file and process probes clear"}
     elif sys.platform == "win32":
         try:
@@ -1467,11 +1470,8 @@ def _sweep_record(record_path, base, task_id, current_run, apply, now, deadline)
             return {**result, "action": "pending" if activity.get("pending") else "keep", "reason": activity["reason"]}
         if not apply:
             return {**result, "action": "eligible", "bytes": snapshot["bytes"], "inactive_seconds": inactive}
-        # The scan output is never a deletion plan. Re-read the actual tree and
-        # consumers under the registry lock immediately before touching payload.
-        fresh = _snapshot(path, deadline, registry=record_path.parent.parent)
-        if fresh["entries"] != snapshot["entries"]:
-            raise ValueError("run changed after inspection")
+        # Confirm consumers a second time under the registry lock, then re-read
+        # the tree once to prove zero mutation occurred across both probes.
         activity = probe_activity(path, deadline=deadline)
         if activity.get("scope_warnings"):
             result["scope_warnings"] = list(dict.fromkeys(result.get("scope_warnings", []) + activity["scope_warnings"]))
@@ -1567,6 +1567,19 @@ def checkpoint(project_root, task_id, *, artifact_root=None, phase="start", curr
                     pass  # Unknown ownership stays pending for exact review.
             records.append((owner, record))
     requested_keys = {_key(path) for path in requested}
+    if requested:
+        for _owner, record_path in records:
+            if record_path.stem in requested_keys:
+                continue
+            try:
+                child_record = _read(record_path)
+                child_path = artifacts._absolute_path(child_record["path"], "registered run")
+            except (OSError, ValueError, KeyError):
+                continue
+            if (child_record.get("task_id") == task_id
+                    and child_record.get("state") in {"complete", "obsolete"}
+                    and any(parent in child_path.parents for parent in requested)):
+                requested_keys.add(record_path.stem)
     if requested_only:
         records = [(owner, record) for owner, record in records if record.stem in requested_keys]
     def priority(item):

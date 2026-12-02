@@ -299,7 +299,7 @@ def resolve_task_artifact_root(
         path.parent.mkdir(parents=True, exist_ok=True)
         _ensure_cache_backup_exclusion(path.parent)
         try:
-            checkpoint = task_cache_cleanup.checkpoint(project_root, task_id, artifact_root=path.parent, phase="start", current_run=protect_run or path, apply=True, budget_seconds=5)
+            checkpoint = task_cache_cleanup.checkpoint(project_root, task_id, artifact_root=path.parent, phase="start", current_run=protect_run or path, apply=True, budget_seconds=15)
         except (OSError, ValueError) as error:
             checkpoint = {"bytes_deleted": 0, "results": [{"action": "pending", "reason": str(error)}]}
         actionable = [item for item in checkpoint["results"] if item["action"] in {"deleted", "pending"}]
@@ -378,7 +378,7 @@ def copy_run_inputs(project_root: str | Path, source_root: str | Path, destinati
             source_digest = _file_sha256(original)
             copied_digest = _file_sha256(target)
             current = original.lstat()
-            if (current.st_dev, current.st_ino, current.st_size, current.st_mtime_ns, current.st_ctime_ns) != (observed.st_dev, observed.st_ino, observed.st_size, observed.st_mtime_ns, observed.st_ctime_ns) or source_digest != copied_digest:
+            if (current.st_dev, current.st_ino, current.st_size, current.st_mtime_ns) != (observed.st_dev, observed.st_ino, observed.st_size, observed.st_mtime_ns) or source_digest != copied_digest:
                 raise ValueError("continuation input changed or copied bytes failed verification; source preserved")
             receipts.append({"path": relative, "sha256": copied_digest})
     except (OSError, ValueError):
