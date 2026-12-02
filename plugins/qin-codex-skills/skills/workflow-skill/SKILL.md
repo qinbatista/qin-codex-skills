@@ -63,6 +63,8 @@ For an opted-in [startup countdown](references/cache-cleanup.md#startup-countdow
 
 ## Git branch ownership
 
+Use a compatible Git client for every authorized operation. Command-line Git and graphical clients apply the same scope, branch, hook, verification, and delivery requirements. Switching clients for routine Git work uses the existing authorization. Honor explicit client choices and operation limits.
+
 - Start every new task branch, including a linked worktree, from the current upstream `refs/heads/master`. When the remote has no `master` and declares `main` as its primary, use `refs/heads/main`. Follow project rules for the delivery target and review process. Inspect read-only work in place.
 - Immediately before creation, verify the remote identity, fetch the exact primary ref with `git fetch --no-tags <remote> refs/heads/<primary>` and verify `git rev-parse --verify FETCH_HEAD^{commit}` against `git ls-remote --exit-code <remote> refs/heads/<primary>`. If the tips differ, fetch again. Pass that SHA explicitly to `git switch -c <task> <sha>` or `git worktree add -b <task> <path> <sha>`. Verify the new HEAD equals it before editing. A failed fetch or ambiguous primary blocks branch creation. For a repository with no remote, use its verified authoritative local primary. Use the primary checkout directly when isolation is unnecessary.
 - Once a task branch is merged, close it immediately in the same task, for every branch name. Verify delivery against the freshly read destination. Prove the exact branch tip is its ancestor, or, for a squash or rebase, match the merged PR's exact head SHA and its landed commit on the destination. A branch that advanced after merge needs a fresh check. Honor a local-only delivery boundary.
