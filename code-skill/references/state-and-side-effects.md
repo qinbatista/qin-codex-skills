@@ -12,6 +12,8 @@ Before asynchronous work or an export, capture the effective inputs needed for t
 
 Validate required external configuration before starting an irreversible or costly step. Report the missing value and owning source. An intentionally absent optional integration remains explicitly unavailable; do not silently substitute another provider, target, or successful local result.
 
+Local disk and SQLite caches that materialize remote blobs, versioned document revisions, job logs, or per-object lock files must bound retention in their owning module and prune displaced revisions, oldest unheld objects, and orphan locks without blocking active readers.
+
 ## Let only the current operation publish
 
 Tie each asynchronous result to its owning lifetime and operation identity. After every asynchronous boundary, verify that the owner is still active and the request or lease is still current before changing its visible state or persistent data. Guard shared-state changes in success, error, and final cleanup paths. Cancellation alone is insufficient when completion may already be queued or the provider ignores cancellation. Use the existing request token, generation, revision, or pooled lease to reject stale callbacks, including results from a previous use of the same object.
