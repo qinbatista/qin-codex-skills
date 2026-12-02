@@ -16,7 +16,7 @@ PACKS = ("qin-codex-skills", "qin-unity-skills")
 SOURCE_ARCHIVE = "https://codeload.github.com/qinbatista/{pack}/zip/refs/heads/master"
 SKILL_FOLDERS = {"agents", "assets", "references", "scripts"}
 OMITTED_NAMES = {"agents.md", "ai-index", "cache", "local", "readme", "test", "tests", "__pycache__"}
-MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
+MAX_ARCHIVE_BYTES = 128 * 1024 * 1024
 
 
 def skill_file(relative):
