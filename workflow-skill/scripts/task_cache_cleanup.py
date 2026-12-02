@@ -620,13 +620,14 @@ def release_retention(project_root, task_id, run_root, *, run_id, expected_ident
         if list(expected_identity) != record["identity"]:
             raise ValueError("retention release identity does not match registered run")
         _bound_path(path, project, base)
-        snapshot = _snapshot(path, deadline, registry=record_path.parent.parent)
+        # Releasing a parent hold does not delete files; allow registered children so parent holds can release before children close.
+        snapshot = _snapshot(path, deadline)
         if not _record_identity_matches(path, record):
             raise ValueError("retained run identity changed")
         activity = probe_activity(path, deadline=deadline)
         if not activity["safe"]:
             raise ValueError("retention release consumer check: " + activity["reason"])
-        if _snapshot(path, deadline, registry=record_path.parent.parent) != snapshot:
+        if _snapshot(path, deadline) != snapshot:
             raise ValueError("retained run changed during consumer readback")
         plan = record.get("cleanup_plan")
         released_retain = list(plan.get("retain", [])) if isinstance(plan, dict) else []

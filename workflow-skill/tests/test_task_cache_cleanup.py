@@ -996,6 +996,21 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
         self.assertFalse(self.record_path(child).exists())
         self.assertFalse(self.record_path(parent).exists())
 
+    def test_nested_retained_parent_and_child_release_without_deadlock(self):
+        parent = self.run_root("nested-hold-parent")
+        child = parent / "nested-hold-child"
+        child.mkdir()
+        (child / "proof.bin").write_bytes(b"proof")
+        child_rec = cleanup.register_run(self.project, "nested-hold-child", child, legacy_reason="Child proof", state="working")
+        child_rec = self.retain_run(self.project, "nested-hold-child", child, state="recovery", reason="Child recovery")
+        parent_rec = self.retain_run(self.project, "nested-hold-parent", parent, state="recovery", reason="Parent envelope")
+        with mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}):
+            cleanup.release_retention(self.project, "nested-hold-parent", parent, run_id=parent_rec["run_id"], expected_identity=parent_rec["identity"], reason="Owner closed parent")
+            cleanup.release_retention(self.project, "nested-hold-child", child, run_id=child_rec["run_id"], expected_identity=child_rec["identity"], reason="Owner closed child")
+            result = self.sweep()
+        self.assertFalse(child.exists(), result)
+        self.assertFalse(parent.exists(), result)
+
     @unittest.skipUnless(sys.platform == "darwin", "Darwin native volume UUID")
     def test_darwin_volume_identity_uses_getattrlist_without_subprocess(self):
         with mock.patch.object(cleanup, "_run_command", side_effect=AssertionError("must use getattrlist without diskutil subprocess")):
