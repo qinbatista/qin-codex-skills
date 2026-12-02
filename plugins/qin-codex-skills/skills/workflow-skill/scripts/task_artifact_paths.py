@@ -423,6 +423,8 @@ def task_artifact_environment(
         raise ValueError("create the exact task tmp directory before preparing a child environment")
     environment.update({name: str(temporary) for name in ("TMP", "TEMP", "TMPDIR")})
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    environment.setdefault("DOTNET_EnableDiagnostics", "0")
+    environment.setdefault("COMPlus_EnableDiagnostics", "0")
     return environment
 
 

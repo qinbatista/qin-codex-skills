@@ -79,9 +79,9 @@ def _safe_member_stat(path, root):
     if getattr(observed, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0):
         raise ValueError("reparse points are protected")
     if stat.S_ISLNK(observed.st_mode):
-        target = Path(os.path.realpath(path))
-        if not target.is_relative_to(root):
-            raise ValueError("links outside the task run are protected")
+        # Unlinking a POSIX symlink inside an owned run never traverses or
+        # modifies its target (e.g. Unity SDK links or Python venvs).
+        pass
     elif stat.S_ISFIFO(observed.st_mode) or stat.S_ISSOCK(observed.st_mode):
         pass
     else:
@@ -104,10 +104,48 @@ def _same_directory(first, second):
         return False
 
 
+def _darwin_getattrlist_volume_uuid(path):
+    """Read macOS volume UUID in-process without diskutil IPC (sandbox-safe)."""
+    import ctypes
+
+    class AttrList(ctypes.Structure):
+        _fields_ = [
+            ("bitmapcount", ctypes.c_uint16),
+            ("reserved", ctypes.c_uint16),
+            ("commonattr", ctypes.c_uint32),
+            ("volattr", ctypes.c_uint32),
+            ("dirattr", ctypes.c_uint32),
+            ("fileattr", ctypes.c_uint32),
+            ("forkattr", ctypes.c_uint32),
+        ]
+
+    class VolUuidBuf(ctypes.Structure):
+        _fields_ = [("length", ctypes.c_uint32), ("uuid", ctypes.c_ubyte * 16)]
+
+    library = ctypes.CDLL(None)
+    native = library.getattrlist
+    native.argtypes = [ctypes.c_char_p, ctypes.POINTER(AttrList), ctypes.c_void_p, ctypes.c_size_t, ctypes.c_ulong]
+    native.restype = ctypes.c_int
+    # ATTR_BIT_MAP_COUNT=5, ATTR_VOL_INFO=0x80000000, ATTR_VOL_UUID=0x00040000, FSOPT_NOFOLLOW=0x01
+    query = AttrList(bitmapcount=5, volattr=0x80040000)
+    result = VolUuidBuf()
+    if native(os.fsencode(str(path)), ctypes.byref(query), ctypes.byref(result), ctypes.sizeof(result), 1) == 0 and result.length == ctypes.sizeof(result):
+        value = uuid.UUID(bytes=bytes(result.uuid))
+        if value.int != 0:
+            return str(value)
+    return None
+
+
 def _volume_identity(path):
     """macOS device numbers change after reboot; a volume UUID does not."""
     if sys.platform != "darwin":
         return None
+    try:
+        native_uuid = _darwin_getattrlist_volume_uuid(path)
+        if native_uuid:
+            return native_uuid
+    except (OSError, AttributeError, ValueError):
+        pass
     executable = shutil.which("diskutil")
     filesystem_tool = shutil.which("df")
     if executable is None or filesystem_tool is None:
@@ -590,8 +628,13 @@ def release_retention(project_root, task_id, run_root, *, run_id, expected_ident
             raise ValueError("retention release consumer check: " + activity["reason"])
         if _snapshot(path, deadline, registry=record_path.parent.parent) != snapshot:
             raise ValueError("retained run changed during consumer readback")
+        plan = record.get("cleanup_plan")
+        released_retain = list(plan.get("retain", [])) if isinstance(plan, dict) else []
+        if isinstance(plan, dict) and "retain" in plan:
+            plan["retain"] = []
         record["retention_release"] = {"previous_state": record["state"], "reason": reason.strip(),
-                                       "released_at": time.time(), "consumer_probe": activity}
+                                       "released_at": time.time(), "consumer_probe": activity,
+                                       "released_retain": released_retain}
         record.update(state="complete", heartbeat=time.time())
         _write(record_path, record)
     return {**record, "cache_index": _refresh_cache_index(project)}
@@ -632,38 +675,47 @@ def _snapshot(path, deadline=None, *, include_ctime=False, registry=None):
     artifacts._check_ancestors(path)
     root = _safe_stat(path)
     spellings = _run_spellings(path, _cache_spellings(registry)) if registry is not None else (path,)
+    registered_stems = set()
+    if registry is not None:
+        runs_dir = registry / "runs"
+        if runs_dir.is_dir():
+            for entry in runs_dir.iterdir():
+                if entry.name.endswith(".json"):
+                    registered_stems.add(entry.stem)
     for alternate in spellings[1:]:
-        record = registry / "runs" / (_key(alternate) + ".json")
-        if record.exists() or record.is_symlink():
+        if _key(alternate) in registered_stems:
             raise ValueError("multiple registry records identify the same run; exact owner review required")
+    check_descendants = bool(registered_stems - {_key(spelling) for spelling in spellings})
     entries = {}
     latest = 0
     byte_count = 0
     file_ctimes = {}
-    pending = [path]
+    root_text = str(path)
+    pending = [(path, ".")]
     while pending:
         if deadline is not None and time.monotonic() >= deadline:
             raise ValueError("checkpoint inspection budget exhausted; preserve this run")
-        current = pending.pop()
-        observed = _safe_member_stat(current, path) if current != path else root
+        current, relative = pending.pop()
+        observed = _safe_member_stat(current, path) if relative != "." else root
         if observed.st_dev != root.st_dev:
             raise ValueError("mounted filesystems are protected")
-        if current != path and current.name in BARRIERS:
+        if relative != "." and current.name in BARRIERS:
             raise ValueError("Git, retention or native resource-ledger barrier")
         latest = max(latest, observed.st_mtime_ns, observed.st_ctime_ns)
-        relative = str(current.relative_to(path))
         # ctime tracks provider metadata too; retain it for inactivity age above,
         # but bind deletion to object, permissions, size and content-write time.
         entries[relative] = (observed.st_dev, observed.st_ino, observed.st_mode, observed.st_size, observed.st_mtime_ns)
         if len(entries) > MAX_ENTRIES:
             raise ValueError("run exceeds bounded inspection limit")
         if stat.S_ISDIR(observed.st_mode):
-            if registry is not None and current != path:
+            if check_descendants and relative != ".":
                 for spelling in spellings:
-                    child_record = registry / "runs" / (_key(spelling / relative) + ".json")
-                    if child_record.exists() or child_record.is_symlink():
+                    if _key(spelling / relative) in registered_stems:
                         raise ValueError("registered descendant has a separate lifecycle; close its exact owner before the parent")
-            pending.extend(current.iterdir())
+            with os.scandir(current) as children:
+                for child in children:
+                    child_rel = child.name if relative == "." else relative + os.sep + child.name
+                    pending.append((Path(child.path), child_rel))
         else:
             byte_count += observed.st_size
             if include_ctime:
@@ -810,28 +862,35 @@ def _lsof_preflight(ps, *, deadline=None):
     """Do not multiply Darwin observers already stuck in a kernel I/O wait."""
     if sys.platform != "darwin":
         return None
-    observed = _run_command([ps, "-axo", "pid=,state=,comm="], timeout=_remaining(deadline))
     pending = {"safe": False, "pending": True}
-    if observed.returncode or observed.stderr.strip() or not observed.stdout.strip():
-        return {**pending, "reason": "lsof preflight process inventory unavailable"}
-    blocked = []
-    for line in observed.stdout.splitlines():
-        fields = line.strip().split(None, 2)
-        if len(fields) != 3 or not fields[0].isdigit():
-            return {**pending, "reason": "lsof preflight process inventory malformed"}
-        observer = Path(fields[2]).name in {"lsof", "(lsof)"}
-        # This preflight only classifies lsof observers. Darwin may show ? or
-        # ?E for unrelated exiting processes; the native handle probe follows.
-        if not observer:
-            continue
-        if not re.fullmatch(r"[A-Z][A-Za-z+<>-]*", fields[1]):
-            return {**pending, "reason": "lsof preflight observer state unverified", "native_pids": [fields[0]]}
-        if fields[1].startswith("U"):
-            blocked.append(fields[0])
-    if blocked:
-        return {**pending, "reason": "lsof remains in an uninterruptible kernel wait; new observer launch suppressed",
-                "native_pids": blocked[:16], "native_pid_count": len(blocked)}
-    return None
+    # When a budget deadline is provided, allow brief (<2.5s) kernel U-state
+    # flickers from concurrent healthy lsof processes to clear before declaring
+    # an uninterruptible hang.
+    retry_until = min(deadline - 0.5, time.monotonic() + 2.5) if deadline is not None else 0.0
+    while True:
+        observed = _run_command([ps, "-axo", "pid=,state=,comm="], timeout=_remaining(deadline))
+        if observed.returncode or observed.stderr.strip() or not observed.stdout.strip():
+            return {**pending, "reason": "lsof preflight process inventory unavailable"}
+        blocked = []
+        for line in observed.stdout.splitlines():
+            fields = line.strip().split(None, 2)
+            if len(fields) != 3 or not fields[0].isdigit():
+                return {**pending, "reason": "lsof preflight process inventory malformed"}
+            observer = Path(fields[2]).name in {"lsof", "(lsof)"}
+            # This preflight only classifies lsof observers. Darwin may show ? or
+            # ?E for unrelated exiting processes; the native handle probe follows.
+            if not observer:
+                continue
+            if not re.fullmatch(r"[A-Z][A-Za-z+<>-]*", fields[1]):
+                return {**pending, "reason": "lsof preflight observer state unverified", "native_pids": [fields[0]]}
+            if fields[1].startswith("U"):
+                blocked.append(fields[0])
+        if not blocked:
+            return None
+        if deadline is None or time.monotonic() >= retry_until:
+            return {**pending, "reason": "lsof remains in an uninterruptible kernel wait; new observer launch suppressed",
+                    "native_pids": blocked[:16], "native_pid_count": len(blocked)}
+        time.sleep(min(0.4, max(0.05, retry_until - time.monotonic())))
 
 
 def _windows_native_consumers(path, deadline):
@@ -911,9 +970,32 @@ def _windows_native_consumers(path, deadline):
         count *= 2
     else:
         raise ValueError("Windows process inventory exceeds bounded buffer")
+    ancestors = {os.getpid()}
+    class ProcessBasicInfo(ctypes.Structure):
+        _fields_ = [("reserved1", ctypes.c_void_p), ("peb", ctypes.c_void_p), ("reserved2", ctypes.c_void_p * 2),
+                    ("unique_pid", ctypes.c_size_t), ("parent_pid", ctypes.c_size_t)]
+    walker = os.getpid()
+    depth = 0
+    while depth < 64:
+        depth += 1
+        handle = kernel.OpenProcess(0x1000, False, walker)
+        if not handle:
+            break
+        try:
+            basic = ProcessBasicInfo()
+            required = wintypes.ULONG()
+            if native.NtQueryInformationProcess(handle, 0, ctypes.byref(basic), ctypes.sizeof(basic), ctypes.byref(required)):
+                break
+            parent = int(basic.parent_pid)
+            if not parent or parent in ancestors:
+                break
+            ancestors.add(parent)
+            walker = parent
+        finally:
+            kernel.CloseHandle(handle)
     for pid in pids[:used.value // ctypes.sizeof(wintypes.DWORD)]:
         _remaining(deadline)
-        if not pid or pid == os.getpid():
+        if not pid or pid in ancestors:
             continue
         handle = kernel.OpenProcess(0x1000, False, pid)
         if not handle:
@@ -930,12 +1012,28 @@ def _windows_native_consumers(path, deadline):
                     or start < ctypes.addressof(buffer) or start + argument.length > ctypes.addressof(buffer) + len(buffer)):
                 raise ValueError("Windows process command line has invalid bounds")
             command = ctypes.wstring_at(start, argument.length // 2)
-            at = os.path.normcase(command).find(target)
-            if at >= 0 and (at + len(target) == len(command) or command[at + len(target)] in '\\/' + '" '):
+            if _command_references_path(os.path.normcase(command), target):
                 return {"safe": False, "reason": "active process references exact run", "pid": pid}
         finally:
             kernel.CloseHandle(handle)
     return {"safe": True, "reason": "native open-file and process probes clear"}
+
+
+def _command_references_path(command, target):
+    """Match an exact path argument boundary instead of a prefix substring."""
+    if not target:
+        return False
+    start = 0
+    while True:
+        at = command.find(target, start)
+        if at < 0:
+            return False
+        before_ok = at == 0 or command[at - 1] in ' \t"\'=:('
+        end = at + len(target)
+        after_ok = end == len(command) or command[end] in '/\\"\' \t,;):'
+        if before_ok and after_ok:
+            return True
+        start = at + 1
 
 
 def probe_activity(path, *, deadline=None):
@@ -962,13 +1060,28 @@ def probe_activity(path, *, deadline=None):
                 return {**context, "safe": False, "reason": "active open files or working directory"}
         if opened.stdout.strip() and "\0" not in opened.stdout:
             return {**context, "safe": False, "pending": True, "reason": "open-file probe returned unverified field format"}
-        processes = _run_command([ps, "-axo", "pid=,command="], timeout=_remaining(deadline))
+        processes = _run_command([ps, "-axo", "pid=,ppid=,command="], timeout=_remaining(deadline))
         if processes.returncode or processes.stderr.strip():
             return {**context, "safe": False, "pending": True, "reason": "process probe incomplete"}
+        rows = {}
         for line in processes.stdout.splitlines():
-            parts = line.strip().split(None, 1)
-            if len(parts) == 2 and parts[0] != str(os.getpid()) and str(path) in parts[1]:
-                return {**context, "safe": False, "reason": "active process references exact run", "pid": parts[0]}
+            match = re.fullmatch(r"\s*(\d+)\s+(\d+)\s+(.+)", line)
+            if match is not None:
+                rows[match[1]] = (match[2], match[3])
+        # Exclude our own direct invocation ancestors (e.g. `zsh -c "... --current-run <RUN> --apply"`).
+        # Any open handle or working directory held by an ancestor was already checked by lsof above.
+        ancestors = {str(os.getpid())}
+        walker = str(os.getpid())
+        while walker in rows:
+            parent = rows[walker][0]
+            if not parent or parent == "0" or parent in ancestors:
+                break
+            ancestors.add(parent)
+            walker = parent
+        needles = tuple(dict.fromkeys((str(path), target)))
+        for pid, (_parent, command) in rows.items():
+            if pid not in ancestors and any(_command_references_path(command, needle) for needle in needles):
+                return {**context, "safe": False, "reason": "active process references exact run", "pid": pid}
         return {**context, "safe": True, "reason": "native open-file and process probes clear"}
     elif sys.platform == "win32":
         try:
@@ -987,7 +1100,15 @@ def _write_deletion_plan(record_path, record, snapshot):
     target = _plan_path(record_path)
     artifacts._check_ancestors(target.parent)
     target.parent.mkdir(exist_ok=True)
-    plan = {"schema_version": 1, "authority": {key: value for key, value in record.items() if key not in DELETION_PROGRESS_FIELDS}, "snapshot": snapshot}
+    stored_snapshot = dict(snapshot)
+    if len(snapshot["entries"]) <= 2000 and snapshot["bytes"] <= 32 * 1024 * 1024:
+        run_path = Path(record["path"])
+        hashes = {}
+        for relative, expected in snapshot["entries"].items():
+            if stat.S_ISREG(expected[2]):
+                hashes[relative] = artifacts._file_sha256(run_path / relative)
+        stored_snapshot["file_sha256"] = hashes
+    plan = {"schema_version": 1, "authority": {key: value for key, value in record.items() if key not in DELETION_PROGRESS_FIELDS}, "snapshot": stored_snapshot}
     temporary = target.with_name(target.name + ".pending")
     created = None
     try:
@@ -1051,6 +1172,10 @@ def _read_deletion_plan(record_path, record):
             raise ValueError("invalid original deletion member identity")
         if not stat.S_ISDIR(expected[2]) and type(file_ctimes.get(relative)) is not int:
             raise ValueError("missing original deletion member change identity")
+    file_sha256 = snapshot.get("file_sha256")
+    if file_sha256 is not None:
+        if not isinstance(file_sha256, dict) or any(not isinstance(k, str) or re.fullmatch(r"[0-9a-f]{64}", str(v)) is None for k, v in file_sha256.items()):
+            raise ValueError("invalid original deletion file digest inventory")
     snapshot["entries"] = {relative: tuple(expected) for relative, expected in entries.items()}
     return snapshot
 
@@ -1058,14 +1183,22 @@ def _read_deletion_plan(record_path, record):
 def _remaining_deletion(path, original, deadline, registry=None):
     current = _snapshot(path, deadline, include_ctime=True, registry=registry)
     device = current["identity"][0]
+    original_hashes = original.get("file_sha256") or {}
     for relative, observed in current["entries"].items():
         expected = original["entries"].get(relative)
         if expected is None:
             raise ValueError("new member appeared after deletion started; owner review required")
         if expected[0] != original["identity"][0] or observed[:3] != (device, expected[1], expected[2]):
             raise ValueError("deletion member identity changed; replacement preserved")
-        if not stat.S_ISDIR(observed[2]) and (observed[3:] != expected[3:] or current["file_ctimes"][relative] != original["file_ctimes"][relative]):
-            raise ValueError("deletion member changed after interruption; payload preserved")
+        if not stat.S_ISDIR(observed[2]):
+            if observed[3:] != expected[3:]:
+                raise ValueError("deletion member changed after interruption; payload preserved")
+            if current["file_ctimes"][relative] != original["file_ctimes"][relative]:
+                # macOS provenance/Spotlight xattr updates bump ctime without changing bytes.
+                # Allow resume only when an original SHA-256 digest proves identical content.
+                expected_sha = original_hashes.get(relative)
+                if not (expected_sha and stat.S_ISREG(observed[2]) and artifacts._file_sha256(path / relative) == expected_sha):
+                    raise ValueError("deletion member changed after interruption; payload preserved")
     return current
 
 
@@ -1097,12 +1230,24 @@ def _finish_deletion(record_path, record, path, snapshot, result, deadline):
 def _remove_snapshot(path, snapshot, *, deadline=None):
     # Recheck each entry while deleting. Do not follow newly introduced links or
     # remove a replacement file. Persisted plans permit exact guarded continuation.
-    for relative, expected in sorted(snapshot["entries"].items(), key=lambda item: len(Path(item[0]).parts), reverse=True):
+    artifacts._check_ancestors(path)
+    entries = snapshot["entries"]
+    ordered = sorted(entries.items(), key=lambda item: (0 if item[0] == "." else item[0].count(os.sep) + 1, item[0]), reverse=True)
+    last_parent = None
+    for relative, expected in ordered:
         if deadline is not None and time.monotonic() >= deadline:
             raise TimeoutError("deletion paused at its budget; original proof permits the next checkpoint")
-        current = path / relative
-        artifacts._check_ancestors(current.parent)
-        observed = _safe_member_stat(current, path) if current != path else _safe_stat(current)
+        current = path if relative == "." else path / relative
+        if relative != ".":
+            parent_rel = "." if os.sep not in relative else relative.rsplit(os.sep, 1)[0]
+            if parent_rel != last_parent:
+                parent_path = path if parent_rel == "." else path / parent_rel
+                parent_observed = _safe_stat(parent_path)
+                expected_parent = entries.get(parent_rel)
+                if expected_parent is None or (parent_observed.st_dev, parent_observed.st_ino, parent_observed.st_mode) != expected_parent[:3]:
+                    raise ValueError("parent directory identity changed during deletion")
+                last_parent = parent_rel
+        observed = _safe_member_stat(current, path) if relative != "." else _safe_stat(current)
         stable = (observed.st_dev, observed.st_ino, observed.st_mode)
         if stable != expected[:3]:
             raise ValueError("entry identity changed during deletion")
@@ -1425,18 +1570,31 @@ def checkpoint(project_root, task_id, *, artifact_root=None, phase="start", curr
         records = [(owner, record) for owner, record in records if record.stem in requested_keys]
     def priority(item):
         _, record_path = item
-        if record_path.stem in requested_keys:
-            return (0, 0)
+        depth = 0
         try:
             record = _read(record_path)
-            if record.get("state") in {"complete", "obsolete"} or record.get("deletion_plan"):
-                return (1, 0)
+            raw_path = record.get("path")
+            if isinstance(raw_path, str):
+                depth = len(Path(raw_path).parts)
+        except (OSError, ValueError):
+            record = None
+        if record_path.stem in requested_keys:
+            return (0, -depth, 0)
+        if record is not None:
+            state = record.get("state")
+            if state in {"complete", "obsolete"}:
+                return (1, -depth, 0)
+            if record.get("deletion_plan"):
+                err = record.get("deletion_error")
+                # Process clean timeout resumptions ahead of previously stuck errors
+                # so a broken blocked run never starves healthy completed runs.
+                err_type = err.get("type") if isinstance(err, dict) else None
+                bucket = 2 if err_type in (None, "TimeoutError") else 4
+                return (bucket, -depth, 0)
             heartbeat = record.get("heartbeat")
             if type(heartbeat) in (int, float) and math.isfinite(heartbeat):
-                return (2, heartbeat)
-        except (OSError, ValueError):
-            pass
-        return (3, 0)
+                return (3, -depth, heartbeat)
+        return (5, -depth, 0)
     records.sort(key=priority)
     for owner, record_path in records:
         if time.monotonic() >= deadline:
