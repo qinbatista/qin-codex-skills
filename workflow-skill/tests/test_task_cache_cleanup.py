@@ -917,13 +917,91 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
     @unittest.skipIf(sys.platform == "win32", "link privilege differs on Windows")
     def test_link_inside_candidate_cannot_delete_external_target(self):
         run = self.run_root()
-        target = self.root / "keep"
-        target.write_text("original")
-        (run / "link").symlink_to(target)
+        target_file = self.root / "keep"
+        target_file.write_text("original")
+        target_dir = self.root / "keep-dir"
+        target_dir.mkdir()
+        (target_dir / "nested.txt").write_text("untouched")
+        (run / "link-file").symlink_to(target_file)
+        (run / "link-dir").symlink_to(target_dir)
         with mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}):
-            self.sweep(phase="finish", current_run=run)
-        self.assertEqual(target.read_text(), "original")
-        self.assertTrue(run.exists())
+            result = self.sweep(phase="finish", current_run=run)
+        self.assertTrue(result["requested_complete"], result)
+        self.assertFalse(run.exists())
+        self.assertFalse(self.record_path(run).exists())
+        self.assertEqual(target_file.read_text(), "original")
+        self.assertEqual((target_dir / "nested.txt").read_text(), "untouched")
+
+    @unittest.skipUnless(sys.platform == "darwin" or sys.platform.startswith("linux"), "POSIX shell wrapper test")
+    def test_shell_wrapper_invocation_and_prefix_siblings_do_not_self_block(self):
+        if not shutil.which("lsof") or not shutil.which("ps") or not shutil.which("sh"):
+            self.skipTest("native POSIX tools unavailable")
+        run = self.run_root("shell-delivery")
+        (run / "scratch.bin").write_bytes(b"shell delivered")
+        # Invoking checkpoint through sh -c puts the exact run path in the parent
+        # shell's command line; probe_activity must exclude our own ancestor chain.
+        shell_cmd = (
+            f'"{sys.executable}" -B "{SCRIPTS / "task_cache_cleanup.py"}" checkpoint '
+            f'--project-root "{self.project}" --task-id shell-delivery '
+            f'--artifact-root "{self.base}" --phase delivery --current-run "{run}" --apply'
+        )
+        completed = subprocess.run(["sh", "-c", shell_cmd], capture_output=True, text=True, timeout=30, **hidden_process_options())
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        payload = json.loads(completed.stdout)
+        self.assertTrue(payload["requested_complete"], payload)
+        self.assertFalse(run.exists())
+        self.assertFalse(self.record_path(run).exists())
+        # Exact path boundary check prevents /Cache/temp-1 from matching /Cache/temp-1234.
+        self.assertFalse(cleanup._command_references_path("python3 /p/Cache/temp-1234/run.py", "/p/Cache/temp-1"))
+        self.assertTrue(cleanup._command_references_path("python3 /p/Cache/temp-1/run.py", "/p/Cache/temp-1"))
+        self.assertTrue(cleanup._command_references_path("python3 /p/Cache/temp-1", "/p/Cache/temp-1"))
+
+    def test_release_retention_clears_plan_retain_for_delivery_checkpoint(self):
+        run = self.run_root("release-then-deliver")
+        (run / "needed.bin").write_bytes(b"temporary input")
+        record = self.retain_run(self.project, "release-then-deliver", run, state="retained", reason="Active step input")
+        with mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}):
+            released = cleanup.release_retention(self.project, "release-then-deliver", run, run_id=record["run_id"], expected_identity=record["identity"], reason="Owner finished")
+            self.assertEqual(released["cleanup_plan"]["retain"], [])
+            result = cleanup.checkpoint(self.project, "release-then-deliver", phase="delivery", current_run=run, apply=True, requested_only=True)
+        self.assertTrue(result["requested_complete"], result)
+        self.assertFalse(run.exists())
+        self.assertFalse(self.record_path(run).exists())
+
+    def test_interrupted_deletion_resumes_after_ctime_only_metadata_update(self):
+        run = self.run_root("ctime-resume")
+        payload = run / "bundle.plist"
+        payload.write_bytes(b"unchanged bytes")
+        with mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}), mock.patch.object(cleanup, "_remove_snapshot", side_effect=TimeoutError("deletion paused")):
+            first = cleanup.checkpoint(self.project, "ctime-resume", artifact_root=self.base, phase="finish", current_run=run, apply=True)
+        self.assertEqual(first["results"][0]["action"], "pending")
+        # Simulate macOS com.apple.provenance / xattr bumping ctime without modifying bytes.
+        os.chmod(payload, payload.stat().st_mode)
+        with mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}):
+            resumed = cleanup.checkpoint(self.project, "ctime-resume", artifact_root=self.base, phase="finish", current_run=run, apply=True)
+        self.assertTrue(resumed["requested_complete"], resumed)
+        self.assertFalse(run.exists())
+
+    def test_checkpoint_closes_completed_child_before_parent_in_one_pass(self):
+        parent = self.run_root("nested-parent")
+        child = parent / "nested-child"
+        child.mkdir()
+        (child / "leaf.bin").write_bytes(b"leaf")
+        cleanup.register_run(self.project, "nested-child", child, legacy_reason="Completed child", state="complete")
+        cleanup.touch_run(self.project, "nested-parent", parent, state="complete")
+        with mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}):
+            result = self.sweep()
+        self.assertFalse(child.exists(), result)
+        self.assertFalse(parent.exists(), result)
+        self.assertFalse(self.record_path(child).exists())
+        self.assertFalse(self.record_path(parent).exists())
+
+    @unittest.skipUnless(sys.platform == "darwin", "Darwin native volume UUID")
+    def test_darwin_volume_identity_uses_getattrlist_without_subprocess(self):
+        with mock.patch.object(cleanup, "_run_command", side_effect=AssertionError("must use getattrlist without diskutil subprocess")):
+            vol_uuid = cleanup._volume_identity(self.project)
+        self.assertIsInstance(vol_uuid, str)
+        self.assertRegex(vol_uuid, r"^[0-9a-f-]{36}$")
 
     @unittest.skipIf(sys.platform == "win32", "POSIX links and FIFOs required")
     def test_completed_run_removes_internal_links_and_closed_fifo(self):

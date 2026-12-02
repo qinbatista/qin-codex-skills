@@ -43,7 +43,7 @@ Check every five minutes or earlier for completion or actionable failure. Compar
 
 Use the [Cache cleanup helper](references/cache-cleanup.md#local-index-and-executable-checkpoints) at start, [before every new request or work unit](references/task-resource-lifecycle.md#task-transition-cleanup-checkpoint), at delivery and at finish. Reclaim confirmed unused predecessors before new scratch, builds, packages or tests under standing authorization. An affected resource can remain pending while independent work continues.
 
-Hand off requested final files to their real owner outside scratch. A local package is a deliverable when the user needs it locally. After each verified and reported result, immediately run `checkpoint --phase delivery` and read back absence. Release consumed packages, exports and intermediates through native owners. Preserve review/reuse resources with verified consumers, exact necessary active or recovery inputs, and explicit holds from the plan. Generic reuse, setup savings and backups are insufficient. Release holds through the owner after the user ends them.
+Hand off requested final files to their real owner outside scratch. A local package is a deliverable when the user needs it locally. After each verified and reported result, immediately run `checkpoint --phase delivery` and read back absence so completed work leaves no temporary trace. Release consumed packages, exports, git worktrees and intermediates through native owners before delivery cleanup. Preserve only explicitly requested useful review/reuse deliverables, exact necessary active or recovery inputs, and explicit user holds requested directly by the user in conversation. Never mark a completed run `retained` or `user-hold` merely because screenshots, videos, comparisons or reports were linked in chat, or for generic reuse, setup savings or backup insurance. Release holds through the owner after the user ends them.
 
 At current-project startup and finish, read AI-index `cache/README.md` and optional `cache/owners.json`. After cleanup, run Management's `project_ai_index.py cache --project-root ROOT --apply` to replace the bounded ignored `cache/current.json` with current entries. Reference lookups skip cleanup and inventory writes.
 
@@ -51,7 +51,7 @@ Process explicit owners first, then completed or obsolete disposable runs and re
 
 For retries, use the [allocator's continuation command](references/project-cache-artifact-policy.md#separate-executions-and-continuation) with the exact previous run of the same task. Transfer only named inputs to a fresh run. Use the returned environment after verified removal of the predecessor.
 
-After fresh consumer checks, the helper can unlink internal symlinks and closed FIFO/socket nodes without following them. Protect escaping links, reparse points, mounts, hard links and device nodes. Reclaim eligible isolated installations with ordinary internal links.
+After fresh consumer checks, the helper safely unlinks POSIX symlinks and closed FIFO/socket nodes inside the owned run without following or modifying their targets (supporting Unity SDK links and Python venvs). Protect linked ancestors, Windows reparse points/junctions, mounts, hard links and device nodes. Reclaim eligible isolated installations with ordinary symlinks.
 
 Run the leftover check across all tool-owned locations at inline closeout. Keep Codex chats, sessions and databases user-managed. Closeout creates no automatic Ending chat.
 
