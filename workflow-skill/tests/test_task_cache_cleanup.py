@@ -1446,6 +1446,42 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
         self.assertFalse(run.exists())
         self.assertFalse(self.record_path(run).exists())
 
+    @unittest.skipUnless(sys.platform == "darwin" or sys.platform.startswith("linux"), "native POSIX activity check")
+    def test_retire_detached_worktree_enforces_guards_and_unblocks_delivery(self):
+        if not shutil.which("git") or not shutil.which("lsof") or not shutil.which("ps"):
+            self.skipTest("git or native probes unavailable")
+        git_project = self.root / "git-wt-project"
+        git_project.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=git_project, check=True, **hidden_process_options())
+        (git_project / ".gitignore").write_text("Cache/\n", encoding="utf-8")
+        (git_project / "app.txt").write_text("base\n", encoding="utf-8")
+        subprocess.run(["git", "add", ".gitignore", "app.txt"], cwd=git_project, check=True, **hidden_process_options())
+        subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-q", "-m", "init"], cwd=git_project, check=True, **hidden_process_options())
+        run = artifacts.resolve_task_artifact_root(git_project, "wt-task", create=True)
+        named_wt = run / "named-branch-wt"
+        subprocess.run(["git", "worktree", "add", "-q", "-b", "codex/authoring", str(named_wt), "HEAD"], cwd=git_project, check=True, **hidden_process_options())
+        detached_wt = run / "detached-verify-wt"
+        subprocess.run(["git", "worktree", "add", "-q", "--detach", str(detached_wt), "HEAD"], cwd=git_project, check=True, **hidden_process_options())
+        try:
+            with self.assertRaisesRegex(ValueError, "attached named branch"):
+                cleanup.retire_detached_worktree(git_project, named_wt, discard_generated=True, apply=True)
+            (detached_wt / "app.txt").write_text("tool dirt\n", encoding="utf-8")
+            (detached_wt / "generated.tmp").write_text("junk\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "uncommitted files"):
+                cleanup.retire_detached_worktree(git_project, detached_wt, discard_generated=False, apply=True)
+            preview = cleanup.retire_detached_worktree(git_project, detached_wt, discard_generated=True, apply=False)
+            self.assertEqual(preview["action"], "eligible")
+            self.assertEqual(preview["dirty_count"], 2)
+            retired = cleanup.retire_detached_worktree(git_project, detached_wt, discard_generated=True, apply=True)
+            self.assertEqual(retired["action"], "removed")
+            self.assertFalse(detached_wt.exists())
+        finally:
+            subprocess.run(["git", "worktree", "remove", "--force", str(named_wt)], cwd=git_project, check=False, **hidden_process_options())
+            subprocess.run(["git", "worktree", "prune"], cwd=git_project, check=False, **hidden_process_options())
+        closed = self.finish_when_native_readers_close(run, lambda: cleanup.checkpoint(git_project, "wt-task", phase="delivery", current_run=run, apply=True, requested_only=True))
+        self.assertTrue(closed["requested_complete"], closed)
+        self.assertFalse(run.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1807,13 +1807,83 @@ def discover(search_roots, *, project_root, artifact_root=None, apply=False, lim
     return {"cache_roots": found, "unclassified_cache_roots": unclassified, "violations": violations, "remote_review": remote_review, "errors": errors, "visited": count, "limit_reached": count >= limit}
 
 
+def retire_detached_worktree(project_root, worktree_path, *, discard_generated=False, apply=False, budget_seconds=30):
+    """Safely retire one disposable detached Git worktree inside project Cache/temp-*."""
+    if not 0 < budget_seconds <= 300:
+        raise ValueError("worktree retirement budget must be between 0 and 300 seconds")
+    deadline = time.monotonic() + budget_seconds
+    project = Path(project_root).resolve(strict=True)
+    cache_root = (project / "Cache").resolve(strict=True)
+    worktree = artifacts._absolute_path(worktree_path, "worktree")
+    artifacts._check_ancestors(worktree)
+    if not worktree.is_dir():
+        raise ValueError("worktree must be an existing directory")
+    resolved_wt = worktree.resolve(strict=True)
+    if not resolved_wt.is_relative_to(cache_root):
+        raise ValueError("retire-worktree only permits detached worktrees inside project Cache/temp-*")
+    rel_parts = resolved_wt.relative_to(cache_root).parts
+    if not rel_parts or not rel_parts[0].startswith("temp-"):
+        raise ValueError("retire-worktree requires a worktree inside a direct Cache/temp-* run")
+    git_marker = resolved_wt / ".git"
+    if not git_marker.is_file() or git_marker.is_symlink():
+        raise ValueError("target is not a linked Git worktree")
+    non_git_barriers = tuple(marker for marker in BARRIERS if marker != ".git")
+    for ancestor in (resolved_wt, *resolved_wt.parents):
+        if any((ancestor / marker).exists() or (ancestor / marker).is_symlink() for marker in non_git_barriers):
+            raise ValueError("retention or native resource-ledger barrier protects this worktree")
+        if ancestor == cache_root:
+            break
+    git = shutil.which("git")
+    if not git:
+        raise ValueError("Git executable unavailable")
+    branch_probe = _run_command([git, "-C", str(resolved_wt), "rev-parse", "--abbrev-ref", "HEAD"], timeout=_remaining(deadline))
+    if branch_probe.returncode != 0 or branch_probe.stdout.strip() != "HEAD":
+        raise ValueError("attached named branch worktree is protected; land and remove through Git branch ownership")
+    activity = probe_activity(resolved_wt, deadline=deadline)
+    if not activity.get("safe"):
+        return {"action": "pending", "path": str(resolved_wt), "reason": activity.get("reason", "active native consumer")}
+    status_probe = _run_command([git, "-C", str(resolved_wt), "status", "--porcelain"], timeout=_remaining(deadline))
+    if status_probe.returncode != 0:
+        raise ValueError("unable to verify detached worktree status: " + status_probe.stderr.strip()[:200])
+    dirty_lines = [line for line in status_probe.stdout.splitlines() if line.strip()]
+    if dirty_lines and not discard_generated:
+        raise ValueError("detached worktree has uncommitted files; export required evidence and pass --discard-generated only for disposable tool/harness dirt")
+    if not apply:
+        return {"action": "eligible", "path": str(resolved_wt), "detached": True, "dirty_count": len(dirty_lines)}
+    if dirty_lines:
+        reset = _run_command([git, "-C", str(resolved_wt), "checkout", "--", "."], timeout=_remaining(deadline))
+        if reset.returncode != 0:
+            raise ValueError("failed to reset detached worktree changes: " + reset.stderr.strip()[:200])
+        cleaned = _run_command([git, "-C", str(resolved_wt), "clean", "-fdx"], timeout=_remaining(deadline))
+        if cleaned.returncode != 0:
+            raise ValueError("failed to clean detached worktree untracked files: " + cleaned.stderr.strip()[:200])
+        recheck = _run_command([git, "-C", str(resolved_wt), "status", "--porcelain"], timeout=_remaining(deadline))
+        if recheck.returncode != 0 or recheck.stdout.strip():
+            raise ValueError("detached worktree remained dirty after cleaning")
+    removed = _run_command([git, "-C", str(project), "worktree", "remove", str(resolved_wt)], timeout=_remaining(deadline))
+    if removed.returncode != 0:
+        raise ValueError("git worktree remove failed: " + removed.stderr.strip()[:200])
+    _run_command([git, "-C", str(project), "worktree", "prune"], timeout=_remaining(deadline))
+    if resolved_wt.exists() or resolved_wt.is_symlink():
+        raise ValueError("detached worktree absence readback failed")
+    listing = _run_command([git, "-C", str(project), "worktree", "list", "--porcelain"], timeout=_remaining(deadline))
+    if listing.returncode != 0:
+        raise ValueError("git worktree list readback failed")
+    registered = {Path(line.split(" ", 1)[1]).resolve(strict=False) for line in listing.stdout.splitlines() if line.startswith("worktree ")}
+    if resolved_wt in registered:
+        raise ValueError("detached worktree still appears in git worktree list")
+    return {"action": "removed", "path": str(resolved_wt), "detached": True, "discarded_dirty": len(dirty_lines)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("discover", "scan", "register", "plan", "touch", "release-retention", "checkpoint", "sweep", "recent-countdown", "inspect-run", "daily-status"))
+    parser.add_argument("command", choices=("discover", "scan", "register", "plan", "touch", "release-retention", "checkpoint", "sweep", "recent-countdown", "inspect-run", "retire-worktree", "daily-status"))
     parser.add_argument("--project-root", type=Path, action="append", default=[], help="Repeat only for a multi-project sweep")
     parser.add_argument("--artifact-root", type=Path)
     parser.add_argument("--task-id")
     parser.add_argument("--run-root", type=Path)
+    parser.add_argument("--worktree", type=Path, help="Detached verification worktree path inside project Cache/temp-*")
+    parser.add_argument("--discard-generated", action="store_true", help="Discard tool/harness-generated mutations in a verified detached worktree before removal")
     parser.add_argument("--plan", type=Path, help="Unit cleanup plan JSON inside its task Cache run")
     parser.add_argument("--run-id", help="Registered run ID required for explicit retention release")
     parser.add_argument("--identity", type=int, nargs=2, metavar=("DEVICE", "INODE"), help="Registered directory identity required for retention release")
@@ -1892,6 +1962,12 @@ def main():
             result = release_retention(args.project_root, args.task_id, args.run_root, run_id=args.run_id,
                                        expected_identity=args.identity, reason=args.reason,
                                        artifact_root=args.artifact_root, budget_seconds=args.budget_seconds)
+        elif args.command == "retire-worktree":
+            if args.worktree is None:
+                raise ValueError("retire-worktree requires --worktree")
+            result = retire_detached_worktree(args.project_root, args.worktree, discard_generated=args.discard_generated, apply=args.apply, budget_seconds=args.budget_seconds)
+            print(json.dumps(result, sort_keys=True))
+            return 2 if result.get("action") == "pending" else 0
         else:
             result = checkpoint(args.project_root, args.task_id, artifact_root=args.artifact_root, phase=args.phase, current_run=args.current_run, obsolete_runs=args.obsolete_run, apply=args.apply, budget_seconds=args.budget_seconds, requested_only=args.requested_only)
             if args.phase == "start" and args.apply:
