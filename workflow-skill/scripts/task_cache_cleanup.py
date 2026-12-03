@@ -26,6 +26,9 @@ import time
 import uuid
 from pathlib import Path
 
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+
 import task_artifact_paths as artifacts
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
@@ -35,7 +38,7 @@ REGISTRY = "temp-task-cache-registry"
 PREVIOUS_REGISTRY = "remote-task-cache-registry"
 LEGACY_REGISTRY = ".task-cache-registry"
 SCHEMA = 1
-STALE_SECONDS = 48 * 3600
+STALE_SECONDS = 24 * 3600
 LEGACY_RETENTION_SECONDS = 72 * 3600
 PROTECTED_STATES = {"retained", "recovery", "blocked"}
 STATES = PROTECTED_STATES | {"working", "complete", "obsolete"}
@@ -399,6 +402,7 @@ def register_project(project_root, artifact_root=None, cache_roots=None):
     project = artifacts._absolute_path(project_root, "project_root")
     artifacts._check_ancestors(project)
     project = project.resolve(strict=True)
+    artifacts._check_new_artifact_owner(project)
     base = artifacts.resolve_artifact_base(project, artifact_root=artifact_root)
     directory = _registry(base, project, create=True)
     record_path = directory / "projects" / (_key(project) + ".json")
@@ -511,7 +515,7 @@ def plan_run(project_root, task_id, run_root, plan, *, artifact_root=None):
             raise ValueError("planned outputs require an absolute file path")
         destination = artifacts._absolute_path(output["path"], "final output")
         artifacts._check_ancestors(destination.parent)
-        if artifacts._within(destination, base) or artifacts._codex_component(destination):
+        if artifacts._within(destination, base) or artifacts._in_codex_storage(destination):
             raise ValueError("final outputs must have an owner outside task Cache and Codex storage")
         if output.get("sha256") is not None and re.fullmatch(r"[0-9a-f]{64}", str(output["sha256"])) is None:
             raise ValueError("final output hash must be SHA-256 or null until handoff")
@@ -1464,14 +1468,14 @@ def _sweep_record(record_path, base, task_id, current_run, apply, now, deadline)
             if now < review_at:
                 return {**result, "action": "keep", "reason": "current retention need recorded", "retention_reason": retention_reason, "retention_review_at": review_at}
         if expiring and now - record["heartbeat"] < STALE_SECONDS:
-            return {**result, "action": "keep", "reason": "task run updated within 48 hours"}
+            return {**result, "action": "keep", "reason": "task heartbeat is within the idle period"}
         _bound_path(path, project, base)
         snapshot = _snapshot(path, deadline, registry=record_path.parent.parent)
         if not _record_identity_matches(path, record):
             raise ValueError("registered run identity changed")
         inactive = now - max(record["heartbeat"], snapshot["latest"])
         if expiring and inactive < STALE_SECONDS:
-            return {**result, "action": "keep", "reason": "task run updated within 48 hours"}
+            return {**result, "action": "keep", "reason": "task files changed within the idle period"}
         if expiring:
             creator = _process_identity(record["creator_pid"], deadline)
             if creator == "unverified":
@@ -1480,6 +1484,7 @@ def _sweep_record(record_path, base, task_id, current_run, apply, now, deadline)
                 return {**result, "action": "pending", "reason": "original producer identity was not recorded; live PID cannot be matched safely"}
             if creator is not None and creator == record["creator_identity"]:
                 return {**result, "action": "keep", "reason": "original producer process remains alive"}
+            _verify_final_outputs(record.get("cleanup_plan", {}))
         activity = probe_activity(path, deadline=deadline)
         if activity.get("scope_warnings"):
             result["scope_warnings"] = activity["scope_warnings"]

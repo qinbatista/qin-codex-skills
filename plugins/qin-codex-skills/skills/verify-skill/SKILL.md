@@ -5,7 +5,7 @@ description: "Verify consequential changes inside the active task with the small
 
 # Verify
 
-Before verification writes, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Put scratch and tool caches in the isolated run from the first write. Keep maintained tests with their source owner and check exact paths and the Git index before committing.
+Before verification writes, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Put scratch and tool caches in the isolated run from the first write. Keep maintained tests with their source owner and check exact paths and the Git index before committing. Run disposable test commands in Workflow's [registered CLI working directory](../workflow-skill/references/project-cache-artifact-policy.md#disposable-cli-working-directory). Check that the run and its registration disappear on exit, including after a failed test.
 
 Verify in the active task. Use scoped Project Memory and skip absent records. Apply [Task Analyze's action completion rule](../task-analyze-skill/SKILL.md#complete-action-requests) when a check fails or cannot run.
 

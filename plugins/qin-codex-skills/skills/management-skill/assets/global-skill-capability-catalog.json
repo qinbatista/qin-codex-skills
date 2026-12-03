@@ -433,7 +433,7 @@
       "id": "resources",
       "owner_skill": "workflow-skill",
       "name": "Global resource coordination and Ending audit",
-      "function": "At step and task completion, verify release of owned CPU and GPU jobs, memory allocations, UI surfaces, processes, connections and disk scratch through their native owners. Preserve live consumers and exact recovery inputs. Run indexed cleanup at startup, transitions and finish. Release completed disposable runs immediately and check abandoned runs after 48 idle hours. Repair Cache naming violations and release obsolete material through ledger and worktree owners.",
+      "function": "At step and task completion, verify release of owned CPU and GPU jobs, memory allocations, UI surfaces, processes, connections and disk scratch through their native owners. Preserve live consumers and exact recovery inputs. Run indexed cleanup at startup, transitions and finish. Release completed disposable runs immediately and check abandoned runs after 24 idle hours. Repair Cache naming violations and release obsolete material through ledger and worktree owners.",
       "checks": [
         "workflow-units",
         "project-memory-units",

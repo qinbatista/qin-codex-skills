@@ -57,7 +57,7 @@ retention changes and deletion. Missing paths disappear on refresh.
   package's purpose before unrelated backend work completes.
 - Local debugging keeps only its actual live inputs; delivered videos or other
   requested results may remain while disposable test projects are released.
-  Failed, stopped or abandoned task support is due for cleanup after 48 hours
+  Failed, stopped or abandoned task support is due for cleanup after 24 hours
   without heartbeat or descendant changes, after fresh native consumer checks.
   Active resources, real recovery dependencies and canonical originals remain
   protected; age alone does not delete them.

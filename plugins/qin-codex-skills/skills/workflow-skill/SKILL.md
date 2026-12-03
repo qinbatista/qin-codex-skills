@@ -9,6 +9,8 @@ Before implementation or payload writes, make the [unit cleanup plan](references
 
 Allocate fresh producer-owned `Cache/temp-<task-key>-<run-id>/` scratch from the first write of each request or test/build/package/deploy unit. Any generic temporary file/folder, CLI test directory, command output, screenshot, or video/recording with no other explicitly declared destination MUST go inside `Cache/temp-<task>/`—never invent ad-hoc `Delivery/`, `Deliver/`, `Outputs/`, `Recordings/`, or `Documentation/GameplayReview/` folders. A requested generator's required Cache is in scope. Keep receiving-project output and tests in their own project Cache. Write intermediates and test output directly to the new run, including for producers in `remote-*`. Reserve `Cache/remote-*` for exact files in a Git-tracked contract with a lasting consumer and verified synchronization route. Default uncertain output to `temp-*`.
 
+Use the [disposable CLI working directory](references/project-cache-artifact-policy.md#disposable-cli-working-directory) for one-off commands and tests. Their actual working directory and temporary source copies belong in the registered run. Preserve Codex chat text and close task-only CLI sessions through their owner.
+
 Task completion includes releasing the resources the task acquired. From preparation onward, keep the exact handles of owned jobs, processes, allocations, tabs and files. Share ownership with dependent tools and delegates. [Clean up each step](references/task-resource-lifecycle.md#clean-up-each-step) when its last consumer finishes. Before reporting completion, use the [final leftover check](references/ending-resource-audit.md#check-and-reclaim-task-leftovers) to verify release or name the remaining owner and reason.
 
 Apply [Task Analyze](../task-analyze-skill/SKILL.md) for naming, the opening brief and [action completion](../task-analyze-skill/SKILL.md#complete-action-requests) through verification and delivery. Track actual Skill use across branches for [one final report](../task-analyze-skill/SKILL.md#mandatory-visible-skill-reporting).
@@ -47,7 +49,7 @@ Hand off requested final files to their real owner outside scratch. A local pack
 
 At current-project startup and finish, read AI-index `cache/README.md` and optional `cache/owners.json`. After cleanup, run Management's `project_ai_index.py cache --project-root ROOT --apply` to replace the bounded ignored `cache/current.json` with current entries. Reference lookups skip cleanup and inventory writes.
 
-Process explicit owners first, then completed or obsolete disposable runs and resumable deletions. Check remaining runs oldest heartbeat first. Abandoned runs require 48 hours without heartbeat or descendant changes and fresh consumer checks. Resume interrupted deletion only from its unchanged original proof. Resolve retention gaps and repair in-scope producers of obsolete entries.
+Process explicit owners first, then completed or obsolete disposable runs and resumable deletions. Check remaining runs oldest heartbeat first. Abandoned runs require 24 hours without heartbeat or descendant changes and fresh consumer checks. Resume interrupted deletion only from its unchanged original proof. Resolve retention gaps and repair in-scope producers of obsolete entries.
 
 For retries, use the [allocator's continuation command](references/project-cache-artifact-policy.md#separate-executions-and-continuation) with the exact previous run of the same task. Transfer only named inputs to a fresh run. Use the returned environment after verified removal of the predecessor.
 
@@ -59,7 +61,7 @@ Run the leftover check across all tool-owned locations at inline closeout. Keep 
 
 For requested Cache, `temp-*`, multi-project or whole-computer cleanup, follow [Cache cleanup](references/cache-cleanup.md). Enumerate exact runs and consumers within scope. Release confirmed disposable Skill-generated support, including eligible legacy `Cache/temp-*` directly under explicit cleanup authorization. Preserve resources with live consumers, including in chats with already completed runs.
 
-For an opted-in [startup countdown](references/cache-cleanup.md#startup-countdown-for-recent-tasks), start one countdown inside the active request after project admission. Continue independent work while it runs. At expiry, look up recent local Codex tasks and inspect the exact runs named by their receipts. Report verified leftovers and pending owners in the current chat.
+For an opted-in [startup countdown](references/cache-cleanup.md#startup-countdown-for-recent-tasks), start one countdown inside the active request after project admission. Continue independent work while it runs. At expiry, look up recent local Codex tasks and inspect the exact runs named by their receipts. Apply the guarded checkpoint to confirmed disposable leftovers and report any pending owner in the current chat.
 
 ## Git branch ownership
 

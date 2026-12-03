@@ -139,7 +139,6 @@ class SyncGlobalSkillsReadmeTest(ProjectCacheTestCase):
         return sync_global_skills.subprocess.run([executable, str(path), *options], capture_output=True, text=True, check=True, timeout=60, **sync_global_skills.hidden_process_options())
 
     def test_default_runtime_state_stays_in_project_cache(self):
-        self.assertEqual(sync_global_skills.DEFAULT_PROJECT_ROOT, Path.cwd().resolve())
         self.assertEqual(
             sync_global_skills.DEFAULT_STATE_FILE,
             sync_global_skills.DEFAULT_CACHE_ROOT / "state" / "management-skill-sync.json",
@@ -210,6 +209,29 @@ class SyncGlobalSkillsReadmeTest(ProjectCacheTestCase):
             registry = cleanup._registry(project / "Cache", project)
             self.assertEqual(set((project / "Cache").iterdir()), {registry})
             self.assertEqual(list((registry / "runs").glob("*.json")), [])
+
+    def test_publisher_uses_the_same_project_from_checkout_and_registered_cwd(self):
+        project = Path(self.codex_sandbox.name) / "project"
+        project.mkdir()
+        probe = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import sync_global_skills as publisher
+with publisher.temporary_workspace("check-") as directory:
+    (directory / "fixture").write_bytes(b"test")
+    print(json.dumps([str(publisher.DEFAULT_PROJECT_ROOT), str(directory)]))
+"""
+        command = [sys.executable, "-B", "-c", probe, str(MODULE_PATH.parent)]
+        with sync_global_skills.task_artifact_scope(project, "publisher-cwd") as run:
+            environment = dict(sync_global_skills.os.environ, CODEX_PROJECT_CACHE_ROOT=str(run))
+            for cwd in (project, run):
+                with self.subTest(cwd=cwd):
+                    result = sync_global_skills.run_command(command, cwd=cwd, env=environment)
+                    owner, scratch = map(Path, json.loads(result.stdout))
+                    self.assertEqual(owner, project)
+                    self.assertEqual(scratch.parent, run)
+                    self.assertFalse(scratch.exists())
+        self.assertFalse(run.exists())
 
     def test_configured_workspace_owner_and_active_sibling_are_preserved(self):
         owner = Path(self.codex_sandbox.name) / "configured-owner"

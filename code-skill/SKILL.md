@@ -7,7 +7,7 @@ description: "Use for code creation, repair, refactoring, and review when struct
 
 Before any write, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Keep source and deliverables with their owners. Put all scratch in the owning project Cache from its first write, and check exact paths and the Git index before committing.
 
-Give child processes explicit output paths and temporary environments. Tests, logs, caches and staging go directly to the execution's `temp-*` run, even for producers in `remote-*`. Synchronize only accepted, current data that the verified final owner consumes.
+Launch disposable commands from Workflow's [registered CLI working directory](../workflow-skill/references/project-cache-artifact-policy.md#disposable-cli-working-directory). Give child processes explicit output paths and temporary environments. Tests, logs, caches and staging go directly to the execution's `temp-*` run, even for producers in `remote-*`. Synchronize only accepted, current data that the verified final owner consumes.
 
 ## Scope
 

@@ -193,7 +193,10 @@ class ProjectCacheArtifactPolicyTests(unittest.TestCase):
                     if len(observations) == 3:
                         expected.extend([["addexclusion", str(cache)], ["isexcluded", "-X", str(cache)]])
                     self.assertEqual(commands, expected)
-                    self.assertTrue(all(call.kwargs["timeout"] == 10 and call.kwargs["capture_output"] for call in run.call_args_list))
+                    for call in run.call_args_list:
+                        timeout = 30 if call.args[0][1] == "addexclusion" else 10
+                        self.assertEqual(call.kwargs["timeout"], timeout)
+                        self.assertTrue(call.kwargs["capture_output"])
 
     def test_time_machine_failures_and_changed_owner_reject_payload(self):
         with external_fixture() as fixture:
@@ -635,7 +638,6 @@ class ProjectCacheArtifactPolicyTests(unittest.TestCase):
 
     def test_management_default_state_and_support_are_in_project_cache(self):
         self.assertEqual(SYNC.DEFAULT_SOURCE_DIR, SYNC_SCRIPT_PATH.resolve().parents[2])
-        self.assertEqual(SYNC.DEFAULT_PROJECT_ROOT, Path.cwd().resolve())
         expected_root = ARTIFACTS.resolve_task_artifact_root(SYNC.DEFAULT_PROJECT_ROOT, "management-skill-sync", run_id=ARTIFACTS.task_artifact_run_id(SYNC.DEFAULT_CACHE_ROOT))
         self.assertEqual(SYNC.DEFAULT_CACHE_ROOT, expected_root)
         self.assertEqual(SYNC.DEFAULT_STATE_FILE, expected_root / "state" / "management-skill-sync.json")

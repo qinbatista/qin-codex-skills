@@ -20,6 +20,9 @@ from pathlib import Path
 from typing import Mapping
 from xml.parsers.expat import ExpatError
 
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_cache_cleanup
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
@@ -27,6 +30,7 @@ from hidden_process import hidden_process_options
 
 
 RUN_NAME_RE = re.compile(r"temp-(?P<task_key>[0-9a-f]{24})-(?P<run_id>[0-9a-f]{32})")
+RUN_ENVIRONMENT_KEYS = ("TMP", "TEMP", "TMPDIR", "XDG_CACHE_HOME", "PIP_CACHE_DIR", "NPM_CONFIG_CACHE", "npm_config_cache", "PYTHONDONTWRITEBYTECODE", "CODEX_PROJECT_CACHE_ROOT")
 
 
 @contextmanager
@@ -55,7 +59,8 @@ def task_artifact_scope(project_root, task_id, *, borrowed_root=None):
                     raise RuntimeError("Task owner cleanup pending: " + json.dumps(result, sort_keys=True))
             except Exception as cleanup_error:
                 if failure is not None:
-                    failure.add_note(str(cleanup_error))
+                    if hasattr(failure, "add_note"):
+                        failure.add_note(str(cleanup_error))
                     print(str(cleanup_error), file=sys.stderr)
                 else:
                     raise
@@ -145,7 +150,7 @@ def _ensure_cache_backup_exclusion(cache: Path) -> None:
         current = cache.lstat()
         if (current.st_dev, current.st_ino) != root_identity:
             raise ValueError("Cache directory changed before tmutil addexclusion")
-        added = subprocess.run([executable, "addexclusion", str(cache)], capture_output=True, timeout=10, check=False, **hidden_process_options())
+        added = subprocess.run([executable, "addexclusion", str(cache)], capture_output=True, timeout=30, check=False, **hidden_process_options())
         if added.returncode or added.stderr.strip():
             raise ValueError(f"tmutil addexclusion exited {added.returncode}: {added.stderr.decode('utf-8', 'replace').strip()[:400]}")
         if not is_excluded():
@@ -201,6 +206,8 @@ def legacy_artifact_base(*, environ: Mapping[str, str] | None = None) -> Path:
 
 
 def _check_new_artifact_owner(project: Path, *, environ: Mapping[str, str] | None = None) -> None:
+    if _in_codex_storage(project, environ=environ):
+        raise ValueError("select the original project's Cache outside Codex storage and installed Skills")
     legacy = legacy_artifact_base(environ=environ).resolve(strict=False)
     if _within(project, legacy) or (legacy.is_dir() and any(owner.samefile(legacy) for owner in (project, *project.parents))):
         raise ValueError("legacy task artifact stores are cleanup-only and cannot be project_root for new output; select the actual project or current workspace")
@@ -208,6 +215,16 @@ def _check_new_artifact_owner(project: Path, *, environ: Mapping[str, str] | Non
 
 def _codex_component(path: Path) -> bool:
     return any(part.lower() in {".codex", ".agents", "codex-runtimes"} or part.lower().startswith("openai.codex_") for part in path.parts)
+
+
+def _in_codex_storage(path: Path, *, environ: Mapping[str, str] | None = None) -> bool:
+    environment = os.environ if environ is None else environ
+    configured = environment.get("CODEX_HOME")
+    codex = _absolute_path(configured, "CODEX_HOME").resolve(strict=False) if configured else Path.home() / ".codex"
+    if _codex_component(path) or _within(path, codex):
+        return True
+    # macOS may expose the same directory under a different case or volume spelling.
+    return codex.is_dir() and any(owner.exists() and owner.samefile(codex) for owner in (path, *path.parents))
 
 
 def validate_external_directory(
@@ -408,24 +425,36 @@ def task_artifact_environment(
     task_artifact_run_id(root)
     if not root.is_dir() or root.parent.name != "Cache":
         raise ValueError("temporary environment requires a project Cache/temp-* task root")
-    codex_value = environment.get("CODEX_HOME")
-    codex = _absolute_path(codex_value, "CODEX_HOME") if codex_value else Path.home() / ".codex"
-    if _within(root, codex.resolve(strict=False)):
-        raise ValueError("task temporary environment must remain outside Codex")
+    _check_new_artifact_owner(root.parent.parent, environ=environment)
     temporary = root / "tmp"
     _check_ancestors(temporary)
     if create:
-        _check_new_artifact_owner(root.parent.parent, environ=environment)
         _ensure_cache_backup_exclusion(root.parent)
         temporary.mkdir(parents=True, exist_ok=True)
         _check_ancestors(temporary)
     elif not temporary.is_dir():
         raise ValueError("create the exact task tmp directory before preparing a child environment")
     environment.update({name: str(temporary) for name in ("TMP", "TEMP", "TMPDIR")})
+    environment["XDG_CACHE_HOME"] = str(temporary / "cache")
+    environment["PIP_CACHE_DIR"] = str(temporary / "pip")
+    environment["NPM_CONFIG_CACHE"] = str(temporary / "npm")
+    environment["npm_config_cache"] = str(temporary / "npm")
+    environment["CODEX_PROJECT_CACHE_ROOT"] = str(root)
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
     environment.setdefault("DOTNET_EnableDiagnostics", "0")
     environment.setdefault("COMPlus_EnableDiagnostics", "0")
     return environment
+
+
+def run_task_command(project_root, task_id, command):
+    """Run one disposable command in its registered working directory and close it on exit."""
+    with task_artifact_scope(project_root, task_id) as root:
+        environment = task_artifact_environment(root, create=True)
+        environment["PWD"] = str(root)
+        result = subprocess.run(command, cwd=root, env=environment, check=False, **hidden_process_options())
+        if result.returncode:
+            print(f"Task command exited with status {result.returncode}", file=sys.stderr)
+    return result.returncode if result.returncode >= 0 else 128 - result.returncode
 
 
 def main() -> int:
@@ -439,7 +468,15 @@ def main() -> int:
     predecessor.add_argument("--continue-from", type=Path, help="Replace this exact previous run of the same task after transferring selected inputs")
     predecessor.add_argument("--copy-from", type=Path, help="Copy selected inputs without retiring their source")
     parser.add_argument("--input", action="append", default=[], help="Selected useful relative input file; repeat as needed")
+    parser.add_argument("--exec", dest="command", nargs=argparse.REMAINDER, help="Run PROGRAM [ARG ...] in a fresh Cache run and clean it on exit")
     arguments = parser.parse_args()
+    if arguments.command is not None:
+        if not arguments.command or any((arguments.create, arguments.run_id, arguments.artifact_root, arguments.copy_from, arguments.continue_from, arguments.input)):
+            parser.error("--exec requires a command and owns its fresh run; use only --project-root and --task-id before it")
+        try:
+            return run_task_command(arguments.project_root, arguments.task_id, arguments.command)
+        except (OSError, ValueError, RuntimeError) as error:
+            parser.exit(2, f"{parser.prog}: {error}\n")
     root = None
     created_root = None
     try:
@@ -456,7 +493,7 @@ def main() -> int:
             created_root = root if arguments.create else None
         copied = copy_run_inputs(arguments.project_root, arguments.copy_from, root, arguments.input) if arguments.copy_from else []
         environment = task_artifact_environment(root, create=handoff is None) if arguments.create else None
-        result = {"status": "complete", "task_root": str(root), "run_id": task_artifact_run_id(root), "copied_inputs": copied, "temporary_environment": {name: environment[name] for name in ("TMP", "TEMP", "TMPDIR")} if environment else None}
+        result = {"status": "complete", "task_root": str(root), "run_id": task_artifact_run_id(root), "copied_inputs": copied, "temporary_environment": {name: environment[name] for name in RUN_ENVIRONMENT_KEYS} if environment else None}
         if previous:
             if handoff is None:
                 handoff = task_cache_cleanup.prepare_run_continuation(arguments.project_root, arguments.task_id, previous, root, arguments.input)

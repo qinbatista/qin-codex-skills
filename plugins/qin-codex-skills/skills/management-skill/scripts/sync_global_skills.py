@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "workflow-skill" / "scripts"))
-from task_artifact_paths import resolve_task_artifact_root, task_artifact_scope, validate_task_directory, verify_cache_git
+from task_artifact_paths import RUN_NAME_RE, resolve_task_artifact_root, task_artifact_scope, validate_task_directory, verify_cache_git
 
 
 # Kept self-contained because this installer also runs before skills are downloaded.
@@ -58,6 +58,9 @@ def load_skill_platform_checker(skills_dir):
 DEFAULT_REPOSITORY = "qinbatista/qin-codex-skills"
 DEFAULT_SOURCE_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_PROJECT_ROOT = Path.cwd().resolve()
+if (DEFAULT_PROJECT_ROOT.parent.name == "Cache" and RUN_NAME_RE.fullmatch(DEFAULT_PROJECT_ROOT.name)
+        and os.environ.get("CODEX_PROJECT_CACHE_ROOT") == str(DEFAULT_PROJECT_ROOT)):
+    DEFAULT_PROJECT_ROOT = DEFAULT_PROJECT_ROOT.parent.parent
 DEFAULT_CACHE_ROOT = resolve_task_artifact_root(DEFAULT_PROJECT_ROOT, "management-skill-sync")
 DEFAULT_STATE_FILE = DEFAULT_CACHE_ROOT / "state" / "management-skill-sync.json"
 SYNC_STATE_RECEIPTS = {}

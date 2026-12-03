@@ -166,6 +166,70 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
         self.assertEqual(record["state"], "working")
         self.assertEqual(list(run.iterdir()), [])
 
+    def test_disposable_cli_cleans_relative_source_files_and_tool_caches_on_exit(self):
+        source = self.project / "maintained.py"
+        source.write_bytes(b"value = 42\n")
+        profile = self.root / "configured-codex"
+        profile.mkdir()
+        transcript = profile / "chat.txt"
+        transcript.write_bytes(b"session text")
+        installed = self.root / ".agents" / "skills" / "pack"
+        scripts = installed / "workflow-skill" / "scripts"
+        scripts.mkdir(parents=True)
+        for name in ("task_artifact_paths.py", "task_cache_cleanup.py"):
+            shutil.copyfile(SCRIPTS / name, scripts / name)
+        code_scripts = installed / "code-skill" / "scripts"
+        code_scripts.mkdir(parents=True)
+        shutil.copyfile(SCRIPTS.parents[1] / "code-skill" / "scripts" / "hidden_process.py", code_scripts / "hidden_process.py")
+        environment = dict(os.environ, CODEX_HOME=str(profile), PIP_CACHE_DIR=str(profile), NPM_CONFIG_CACHE=str(profile), PYTHONDONTWRITEBYTECODE="")
+        probe = """
+import json, os, shutil, sys, tempfile
+from pathlib import Path
+root = Path.cwd()
+shutil.copyfile(sys.argv[1], "verification.py")
+import verification
+assert verification.value == 42 and not Path("__pycache__").exists()
+assert Path(os.environ["PWD"]) == root == Path(os.environ["CODEX_PROJECT_CACHE_ROOT"])
+assert Path(tempfile.gettempdir()) == root / "tmp"
+for name in ("XDG_CACHE_HOME", "PIP_CACHE_DIR", "npm_config_cache"):
+    cache = Path(os.environ[name])
+    assert cache.is_relative_to(root)
+    cache.mkdir(parents=True, exist_ok=True)
+    (cache / "data").write_bytes(b"temporary cache")
+print(json.dumps(str(root)))
+sys.exit(int(sys.argv[2]))
+"""
+        command = [sys.executable, str(scripts / "task_artifact_paths.py"), "--project-root", str(self.project), "--task-id", "disposable-cli", "--exec"]
+        for status in (0, 7):
+            with self.subTest(status=status):
+                child = subprocess.run([*command, sys.executable, "-c", probe, str(source), str(status)], cwd=self.project, env=environment, capture_output=True, text=True, timeout=60, **hidden_process_options())
+                self.assertEqual(child.returncode, status, child.stderr)
+                run = Path(json.loads(child.stdout))
+                self.assertEqual(run.parent, self.base)
+                self.assertRegex(run.name, artifacts.RUN_NAME_RE)
+                self.assertFalse(run.exists())
+                self.assertFalse(self.record_path(run).exists())
+        self.assertEqual(set(self.project.iterdir()), {source, self.base})
+        self.assertEqual(source.read_bytes(), b"value = 42\n")
+        self.assertEqual(list(profile.iterdir()), [transcript])
+        self.assertEqual(transcript.read_bytes(), b"session text")
+        self.assertEqual(list(installed.rglob("__pycache__")), [])
+
+    def test_codex_storage_rejects_allocation_before_first_write(self):
+        profile = self.root / "profile"
+        for owner in (profile / "worktrees" / "checkout", self.root / ".codex" / "sessions", self.root / ".agents" / "skills"):
+            owner.mkdir(parents=True)
+            with self.subTest(owner=owner), mock.patch.dict(os.environ, {"CODEX_HOME": str(profile)}):
+                with self.assertRaisesRegex(ValueError, "outside Codex"):
+                    artifacts.resolve_task_artifact_root(owner, "test", create=True)
+                with self.assertRaisesRegex(ValueError, "outside Codex"):
+                    cleanup.register_project(owner)
+                self.assertEqual(list(owner.iterdir()), [])
+        run = self.run_root()
+        plan = {"purpose": "final file", "delete": ["."], "outputs": [{"path": str(profile / "copy.py")}], "retain": [], "trigger": "verified-result-reported"}
+        with mock.patch.dict(os.environ, {"CODEX_HOME": str(profile)}), self.assertRaisesRegex(ValueError, "outside task Cache and Codex"):
+            cleanup.plan_run(self.project, "mine", run, plan)
+
     def test_native_command_timeout_is_bounded_and_reports_owned_child(self):
         started = time.monotonic()
         with self.assertRaises(subprocess.TimeoutExpired) as caught:
@@ -313,6 +377,29 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
         self.assertTrue(run.exists())
         self.assertIn("producer", result["results"][0]["reason"])
 
+    def test_next_day_review_waits_for_verified_output_handoff(self):
+        run = self.run_root("interrupted")
+        payload = run / "only-copy.bin"
+        payload.write_bytes(b"requested output")
+        destination = self.project / "delivered.bin"
+        plan = {"purpose": "deliver the requested file", "delete": ["."], "outputs": [{"path": str(destination), "sha256": artifacts._file_sha256(payload)}], "retain": [], "trigger": "verified-result-reported"}
+        cleanup.plan_run(self.project, "interrupted", run, plan)
+        record = json.loads(self.record_path(run).read_text())
+        due = max(record["heartbeat"], cleanup._snapshot(run)["latest"]) + 24 * 3600
+        with mock.patch.object(cleanup, "_process_identity", return_value=None), mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}):
+            with mock.patch.object(cleanup.time, "time", return_value=due - 1):
+                self.assertEqual(self.sweep()["results"][0]["action"], "keep")
+            with mock.patch.object(cleanup.time, "time", return_value=due):
+                self.assertEqual(self.sweep()["results"][0]["action"], "pending")
+                destination.write_bytes(b"incomplete")
+                self.assertEqual(self.sweep()["results"][0]["action"], "pending")
+                self.assertTrue(self.record_path(run).is_file())
+                destination.write_bytes(payload.read_bytes())
+                self.assertEqual(self.sweep()["results"][0]["action"], "deleted")
+        self.assertEqual(destination.read_bytes(), b"requested output")
+        self.assertFalse(run.exists())
+        self.assertFalse(self.record_path(run).exists())
+
     def test_old_unverified_producer_identity_never_adopts_a_live_pid(self):
         run = self.run_root("foreign-legacy-producer")
         record_path = self.record_path(run)
@@ -330,7 +417,7 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
         self.retain_run(self.project, "retain", retained, artifact_root=self.base, state="retained", reason="User is reviewing this exact exported fixture")
         self.retain_run(self.project, "recover", recovery, artifact_root=self.base, state="recovery", reason="Retry still needs this exact failed-job input")
         (ledger / ".codex-task-resource-ledger.json").write_text("{}")
-        with mock.patch.object(cleanup.time, "time", return_value=time.time() + 90000), mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}):
+        with mock.patch.object(cleanup.time, "time", return_value=time.time() + cleanup.STALE_SECONDS / 2), mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}):
             result = self.sweep()
         self.assertTrue(all(path.exists() for path in (retained, recovery, ledger)), result)
         self.assertTrue(all(item["action"] == "keep" for item in result["results"]), result)
@@ -361,23 +448,24 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
         self.assertEqual(legacy["results"][0]["action"], "pending")
         self.assertTrue(run.exists())
 
-    def test_48_hour_expiry_reclaims_stopped_retained_recovery_and_own_runs(self):
+    def test_next_day_expiry_reclaims_stopped_retained_recovery_and_own_runs(self):
         runs = [self.run_root(task) for task in ("review", "retry", "mine")]
         for task, run, state in zip(("review", "retry", "mine"), runs, ("retained", "recovery", "working")):
             (run / "payload").write_bytes(b"unused task support")
             record = self.retain_run(self.project, task, run, state=state, reason="Temporary review/retry of this task")
             if state in {"retained", "recovery"}:
-                record["retention_review_at"] = record["heartbeat"] + 72 * 3600
+                legacy_hours = 48 if state == "retained" else 72
+                record["retention_review_at"] = record["heartbeat"] + legacy_hours * 3600
                 cleanup._write(self.record_path(run), record)
         held = self.run_root("held-review")
         review = held / "proof.png"
         review.write_bytes(b"user-held review output")
         cleanup.plan_run(self.project, "held-review", held, {"purpose": "Hold the review output at the user's request", "delete": ["."], "outputs": [], "retain": [{"path": review.name, "kind": "user-hold", "consumer": "User reviewing the output", "reason": "User requested this exact file", "until": "User releases the hold"}], "trigger": "verified-result-reported"})
         now = time.time()
-        with mock.patch.object(cleanup.time, "time", return_value=now + 48 * 3600 - 1), mock.patch.object(cleanup, "_process_identity", return_value=None), mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}):
+        with mock.patch.object(cleanup.time, "time", return_value=now + 24 * 3600 - 60), mock.patch.object(cleanup, "_process_identity", return_value=None), mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}):
             self.sweep()
         self.assertTrue(all(run.exists() for run in runs))
-        with mock.patch.object(cleanup.time, "time", return_value=now + 48 * 3600 + 100), mock.patch.object(cleanup, "_process_identity", return_value=None), mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}):
+        with mock.patch.object(cleanup.time, "time", return_value=now + 24 * 3600 + 100), mock.patch.object(cleanup, "_process_identity", return_value=None), mock.patch.object(cleanup, "probe_activity", return_value={"safe": True}):
             result = self.sweep()
         self.assertIn("explicit user hold awaits owner release", [entry.get("reason") for entry in result["results"]])
         self.assertTrue(all(not run.exists() and not self.record_path(run).exists() for run in runs), result)

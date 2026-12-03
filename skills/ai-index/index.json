@@ -101,14 +101,14 @@
           "file": "workflow-skill/scripts/task_cache_cleanup.py",
           "symbol": "_sweep_record",
           "anchor": "def _sweep_record(record_path, base, task_id, current_run, apply, now, deadline):",
-          "summary": "Clean completed and abandoned units under native guards, verify continuation inputs on resumed deletion, and preserve explicit user holds until owner release."
+          "summary": "Release completed runs immediately. Recheck producer, consumers, activity, output handoff and user holds for abandoned runs at 24 idle hours."
         },
         {
           "id": "artifact-allocation",
           "file": "workflow-skill/scripts/task_artifact_paths.py",
           "symbol": "resolve_task_artifact_root",
           "anchor": "def resolve_task_artifact_root(",
-          "summary": "Allocate fresh project Cache execution roots after backup and Git checks, preserving a selected predecessor during allocation for the continuation handoff."
+          "summary": "Create registered project Cache runs after owner, backup and Git checks. Refuse Codex storage before creating any directories."
         },
         {
           "id": "cache-git-isolation",
@@ -143,7 +143,7 @@
           "file": "workflow-skill/tests/test_task_cache_cleanup.py",
           "symbol": "TaskCacheCleanupTests.test_retention_requires_reason_and_expires_with_inactivity",
           "anchor": "def test_retention_requires_reason_and_expires_with_inactivity(self):",
-          "summary": "Require a concrete task-retention reason; expire unused task runs after 48 hours while preserving unknown producers and malformed records."
+          "summary": "Require a concrete task-retention reason; expire unused task runs after 24 hours while preserving unknown producers and malformed records."
         },
         {
           "id": "cache-native-consumer-test",
@@ -297,7 +297,7 @@
           "file": "workflow-skill/scripts/task_artifact_paths.py",
           "symbol": "task_artifact_environment",
           "anchor": "def task_artifact_environment(",
-          "summary": "Bind exact child TMP/TEMP/TMPDIR and disable Python bytecode writes to source or installed helper folders."
+          "summary": "Bind temporary and package cache paths to the run and suppress child bytecode in source and installed Skills."
         },
         {
           "id": "preview-cleanup-test",
@@ -305,6 +305,20 @@
           "symbol": "EndingResourceAuditTests.test_runtime_actions_require_owning_tool_and_identity_bound_absence",
           "anchor": "def test_runtime_actions_require_owning_tool_and_identity_bound_absence(self):",
           "summary": "Verify a live preview keeps its input, its exit permits scratch removal, and a neighboring file survives."
+        },
+        {
+          "id": "cache-cli-command",
+          "file": "workflow-skill/scripts/task_artifact_paths.py",
+          "symbol": "run_task_command",
+          "anchor": "def run_task_command(project_root, task_id, command):",
+          "summary": "Launch a disposable CLI with its cwd and caches inside its registered run, propagate its exit status and verify closure."
+        },
+        {
+          "id": "cache-cli-command-test",
+          "file": "workflow-skill/tests/test_task_cache_cleanup.py",
+          "symbol": "TaskCacheCleanupTests.test_disposable_cli_cleans_relative_source_files_and_tool_caches_on_exit",
+          "anchor": "def test_disposable_cli_cleans_relative_source_files_and_tool_caches_on_exit(self):",
+          "summary": "Exercise installed helper entry, relative source writes, tool caches, and successful and failing exits with transcript and source readback."
         }
       ]
     },
@@ -650,7 +664,7 @@
           "file": "management-skill/scripts/sync_global_skills.py",
           "symbol": "temporary_workspace",
           "anchor": "def temporary_workspace(prefix):",
-          "summary": "Close the owned installer run and registry; borrowed outer owners and siblings remain intact."
+          "summary": "Borrow the enclosing project run when launched at its registered cwd. Close owned installer runs and preserve borrowed siblings."
         },
         {
           "id": "publication-candidate",
