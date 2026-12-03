@@ -1500,12 +1500,15 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
         delivery_file = git_project / "Delivery" / "preview.txt"
         delivery_file.parent.mkdir(parents=True)
         delivery_file.write_text("delivery", encoding="utf-8")
+        deliver_file = git_project / "Deliver" / "preview.txt"
+        deliver_file.parent.mkdir(parents=True)
+        deliver_file.write_text("deliver", encoding="utf-8")
         loose_mp4 = git_project / "Assets" / "capture.mp4"
         loose_mp4.parent.mkdir(parents=True)
         loose_mp4.write_bytes(b"mp4")
         big_zip = git_project / "Assets" / "bundle.zip"
         big_zip.write_bytes(b"0" * 1024)
-        subprocess.run(["git", "add", "-f", "Documentation/GameplayReview/demo.mp4", "Delivery/preview.txt", "Assets/capture.mp4", "Assets/bundle.zip"], cwd=git_project, check=True, **hidden_process_options())
+        subprocess.run(["git", "add", "-f", "Documentation/GameplayReview/demo.mp4", "Delivery/preview.txt", "Deliver/preview.txt", "Assets/capture.mp4", "Assets/bundle.zip"], cwd=git_project, check=True, **hidden_process_options())
 
         blocked = cleanup.audit_staged_files(git_project, max_bytes=512)
         self.assertEqual(blocked["status"], "blocked")
@@ -1513,6 +1516,7 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
         self.assertEqual(flagged, {
             "Documentation/GameplayReview/demo.mp4",
             "Delivery/preview.txt",
+            "Deliver/preview.txt",
             "Assets/capture.mp4",
             "Assets/bundle.zip",
         })

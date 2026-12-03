@@ -1879,7 +1879,10 @@ STAGED_FORBIDDEN_PREFIXES = (
     "cache/",
     "documentation/gameplayreview/",
     "delivery/",
+    "deliver/",
     "outputs/",
+    "recordings/",
+    "test-videos/",
 )
 STAGED_FORBIDDEN_EXTENSIONS = frozenset({
     ".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v",
