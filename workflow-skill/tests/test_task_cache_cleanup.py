@@ -1528,6 +1528,27 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
         exempted = cleanup.audit_staged_files(git_project, max_bytes=512, allow_paths=list(flagged))
         self.assertEqual(exempted["status"], "clean")
 
+    def test_probe_activity_settles_transient_open_handle_flash_within_deadline(self):
+        run = self.run_root("spotlight-flash")
+        resolved = str(run.resolve(strict=True))
+        lsof_calls = {"count": 0}
+        def fake_native(arguments, **kwargs):
+            name = Path(arguments[0]).name
+            if name == "ps":
+                if "pid=,state=,comm=" in arguments:
+                    return subprocess.CompletedProcess(arguments, 0, "1 Ss /sbin/launchd\n", "")
+                return subprocess.CompletedProcess(arguments, 0, "1 0 /sbin/launchd\n", "")
+            if name == "lsof":
+                lsof_calls["count"] += 1
+                if lsof_calls["count"] == 1:
+                    return subprocess.CompletedProcess(arguments, 0, f"p999\0n{resolved}/video.mp4\0\n", "")
+                return subprocess.CompletedProcess(arguments, 0, "p1\0n/other/path\0\n", "")
+            raise AssertionError(f"unexpected command: {arguments}")
+        with mock.patch.object(cleanup.sys, "platform", "darwin"), mock.patch.object(cleanup.shutil, "which", side_effect=lambda name: name), mock.patch.object(cleanup, "_run_command", side_effect=fake_native):
+            settled = cleanup.probe_activity(run, deadline=time.monotonic() + 5)
+        self.assertTrue(settled["safe"], settled)
+        self.assertEqual(lsof_calls["count"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

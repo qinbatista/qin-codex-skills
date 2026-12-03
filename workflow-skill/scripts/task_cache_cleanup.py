@@ -1075,18 +1075,35 @@ def probe_activity(path, *, deadline=None):
                 return {"safe": False, "reason": "active process references exact run", "pid": pid}
         # Inventory open handles once instead of making lsof traverse every file
         # in a large build tree. NUL-delimited names preserve spaces/newlines.
-        opened = _run_command([lsof, "-nP", "-Fpn0"], timeout=_remaining(deadline))
-        warnings = _outside_mount_warnings(path, opened.stderr, deadline=deadline) if opened.stderr.strip() and opened.returncode in {0, 1} else []
-        if opened.returncode not in {0, 1} or warnings is None:
-            return {"safe": False, "pending": True, "reason": "open-file probe incomplete: " + opened.stderr.strip()[:300]}
-        context = {"scope_warnings": warnings} if warnings else {}
-        for field in opened.stdout.split("\0"):
-            field = field.lstrip("\n")
-            if field.startswith("n") and (field[1:] == target or field[1:].startswith(target + os.sep)):
-                return {**context, "safe": False, "reason": "active open files or working directory"}
-        if opened.stdout.strip() and "\0" not in opened.stdout:
-            return {**context, "safe": False, "pending": True, "reason": "open-file probe returned unverified field format"}
-        return {**context, "safe": True, "reason": "native open-file and process probes clear"}
+        # Allow a brief settle window when a budget deadline is provided so transient
+        # OS indexers (e.g. macOS Spotlight/mdworker scanning a newly written MP4)
+        # do not strand completed Cache/temp-* runs as undeleted pending folders.
+        settle_until = min(deadline - 0.5, time.monotonic() + 1.5) if deadline is not None else 0.0
+        while True:
+            opened = _run_command([lsof, "-nP", "-Fpn0"], timeout=_remaining(deadline))
+            warnings = _outside_mount_warnings(path, opened.stderr, deadline=deadline) if opened.stderr.strip() and opened.returncode in {0, 1} else []
+            if opened.returncode not in {0, 1} or warnings is None:
+                return {"safe": False, "pending": True, "reason": "open-file probe incomplete: " + opened.stderr.strip()[:300]}
+            context = {"scope_warnings": warnings} if warnings else {}
+            holder_pid = None
+            current_pid = None
+            for field in opened.stdout.split("\0"):
+                field = field.lstrip("\n")
+                if field.startswith("p"):
+                    current_pid = field[1:]
+                elif field.startswith("n") and (field[1:] == target or field[1:].startswith(target + os.sep)):
+                    holder_pid = current_pid or "unknown"
+                    break
+            if holder_pid is None:
+                if opened.stdout.strip() and "\0" not in opened.stdout:
+                    return {**context, "safe": False, "pending": True, "reason": "open-file probe returned unverified field format"}
+                return {**context, "safe": True, "reason": "native open-file and process probes clear"}
+            if deadline is None or time.monotonic() >= settle_until:
+                result = {**context, "safe": False, "reason": "active open files or working directory"}
+                if holder_pid != "unknown":
+                    result["pid"] = holder_pid
+                return result
+            time.sleep(min(0.25, max(0.05, settle_until - time.monotonic())))
     elif sys.platform == "win32":
         try:
             return _windows_native_consumers(Path(path), deadline)
