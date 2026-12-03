@@ -1875,15 +1875,99 @@ def retire_detached_worktree(project_root, worktree_path, *, discard_generated=F
     return {"action": "removed", "path": str(resolved_wt), "detached": True, "discarded_dirty": len(dirty_lines)}
 
 
+STAGED_FORBIDDEN_PREFIXES = (
+    "cache/",
+    "documentation/gameplayreview/",
+    "delivery/",
+    "outputs/",
+)
+STAGED_FORBIDDEN_EXTENSIONS = frozenset({
+    ".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v",
+    ".ppm", ".ipa", ".aab", ".apk", ".xcarchive", ".dmg", ".pkg",
+})
+STAGED_OVERSIZED_ARCHIVE_EXTENSIONS = frozenset({
+    ".gif", ".zip", ".tar", ".gz", ".tgz", ".7z", ".rar", ".sqlite", ".sqlite3", ".db",
+})
+DEFAULT_STAGED_MAX_BYTES = 5 * 1024 * 1024
+
+
+def audit_staged_files(project_root, *, max_bytes=DEFAULT_STAGED_MAX_BYTES, allow_paths=(), budget_seconds=30):
+    """Block review videos, disposable capture folders, Cache paths, and oversized archives before git commit."""
+    if not 0 < budget_seconds <= 300:
+        raise ValueError("staged audit budget must be between 0 and 300 seconds")
+    if max_bytes <= 0:
+        raise ValueError("max_bytes must be positive")
+    deadline = time.monotonic() + budget_seconds
+    project = Path(project_root).resolve(strict=True)
+    git = shutil.which("git")
+    if not git:
+        raise ValueError("Git executable unavailable")
+    allowed = {str(item).replace("\\", "/").lstrip("./").lower() for item in allow_paths}
+    diff = _run_command([git, "-C", str(project), "diff", "--cached", "--name-status", "-z"], timeout=_remaining(deadline))
+    if diff.returncode != 0:
+        raise ValueError("unable to read staged Git index: " + diff.stderr.strip()[:200])
+    tokens = [tok for tok in diff.stdout.split("\0") if tok]
+    staged = []
+    index = 0
+    while index < len(tokens):
+        status = tokens[index]
+        index += 1
+        if status.startswith(("R", "C")):
+            if index + 1 >= len(tokens):
+                break
+            rel_path = tokens[index + 1]
+            index += 2
+        else:
+            if index >= len(tokens):
+                break
+            rel_path = tokens[index]
+            index += 1
+        if status.startswith("D"):
+            continue
+        staged.append(rel_path)
+    violations = []
+    for rel_path in staged:
+        normalized = rel_path.replace("\\", "/").lstrip("./")
+        lowered = normalized.lower()
+        if lowered in allowed:
+            continue
+        suffix = Path(lowered).suffix
+        reason = None
+        size = None
+        if any(lowered == prefix.rstrip("/") or lowered.startswith(prefix) for prefix in STAGED_FORBIDDEN_PREFIXES):
+            reason = "forbidden cache, delivery, or gameplay-review path"
+        elif suffix in STAGED_FORBIDDEN_EXTENSIONS:
+            reason = f"forbidden disposable review media or package extension ({suffix})"
+        elif suffix in STAGED_OVERSIZED_ARCHIVE_EXTENSIONS:
+            probe = _run_command([git, "-C", str(project), "cat-file", "-s", f":{rel_path}"], timeout=_remaining(deadline))
+            if probe.returncode == 0 and probe.stdout.strip().isdigit():
+                size = int(probe.stdout.strip())
+                if size > max_bytes:
+                    reason = f"oversized staged binary/archive ({size} bytes > {max_bytes} bytes)"
+        if reason:
+            entry = {"path": normalized, "reason": reason}
+            if size is not None:
+                entry["bytes"] = size
+            violations.append(entry)
+    return {
+        "status": "blocked" if violations else "clean",
+        "project_root": str(project),
+        "checked": len(staged),
+        "violations": violations,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("discover", "scan", "register", "plan", "touch", "release-retention", "checkpoint", "sweep", "recent-countdown", "inspect-run", "retire-worktree", "daily-status"))
+    parser.add_argument("command", choices=("discover", "scan", "register", "plan", "touch", "release-retention", "checkpoint", "sweep", "recent-countdown", "inspect-run", "retire-worktree", "audit-staged", "daily-status"))
     parser.add_argument("--project-root", type=Path, action="append", default=[], help="Repeat only for a multi-project sweep")
     parser.add_argument("--artifact-root", type=Path)
     parser.add_argument("--task-id")
     parser.add_argument("--run-root", type=Path)
     parser.add_argument("--worktree", type=Path, help="Detached verification worktree path inside project Cache/temp-*")
     parser.add_argument("--discard-generated", action="store_true", help="Discard tool/harness-generated mutations in a verified detached worktree before removal")
+    parser.add_argument("--max-bytes", type=int, default=DEFAULT_STAGED_MAX_BYTES, help="Byte cap for staged archives/GIFs/DBs in audit-staged")
+    parser.add_argument("--allow-path", action="append", default=[], help="Explicitly user-authorized staged relative path for audit-staged")
     parser.add_argument("--plan", type=Path, help="Unit cleanup plan JSON inside its task Cache run")
     parser.add_argument("--run-id", help="Registered run ID required for explicit retention release")
     parser.add_argument("--identity", type=int, nargs=2, metavar=("DEVICE", "INODE"), help="Registered directory identity required for retention release")
@@ -1968,6 +2052,10 @@ def main():
             result = retire_detached_worktree(args.project_root, args.worktree, discard_generated=args.discard_generated, apply=args.apply, budget_seconds=args.budget_seconds)
             print(json.dumps(result, sort_keys=True))
             return 2 if result.get("action") == "pending" else 0
+        elif args.command == "audit-staged":
+            result = audit_staged_files(args.project_root, max_bytes=args.max_bytes, allow_paths=args.allow_path, budget_seconds=args.budget_seconds)
+            print(json.dumps(result, sort_keys=True))
+            return 2 if result.get("status") != "clean" else 0
         else:
             result = checkpoint(args.project_root, args.task_id, artifact_root=args.artifact_root, phase=args.phase, current_run=args.current_run, obsolete_runs=args.obsolete_run, apply=args.apply, budget_seconds=args.budget_seconds, requested_only=args.requested_only)
             if args.phase == "start" and args.apply:

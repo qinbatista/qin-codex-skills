@@ -1482,6 +1482,48 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
         self.assertTrue(closed["requested_complete"], closed)
         self.assertFalse(run.exists())
 
+    def test_audit_staged_files_blocks_media_and_capture_paths(self):
+        if not shutil.which("git"):
+            self.skipTest("git unavailable")
+        git_project = self.root / "git-audit-project"
+        git_project.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=git_project, check=True, **hidden_process_options())
+        (git_project / "README.md").write_text("clean\n", encoding="utf-8")
+        subprocess.run(["git", "add", "README.md"], cwd=git_project, check=True, **hidden_process_options())
+        clean = cleanup.audit_staged_files(git_project)
+        self.assertEqual(clean["status"], "clean")
+        self.assertEqual(clean["violations"], [])
+
+        review_mp4 = git_project / "Documentation" / "GameplayReview" / "demo.mp4"
+        review_mp4.parent.mkdir(parents=True)
+        review_mp4.write_bytes(b"fake mp4")
+        delivery_file = git_project / "Delivery" / "preview.txt"
+        delivery_file.parent.mkdir(parents=True)
+        delivery_file.write_text("delivery", encoding="utf-8")
+        loose_mp4 = git_project / "Assets" / "capture.mp4"
+        loose_mp4.parent.mkdir(parents=True)
+        loose_mp4.write_bytes(b"mp4")
+        big_zip = git_project / "Assets" / "bundle.zip"
+        big_zip.write_bytes(b"0" * 1024)
+        subprocess.run(["git", "add", "-f", "Documentation/GameplayReview/demo.mp4", "Delivery/preview.txt", "Assets/capture.mp4", "Assets/bundle.zip"], cwd=git_project, check=True, **hidden_process_options())
+
+        blocked = cleanup.audit_staged_files(git_project, max_bytes=512)
+        self.assertEqual(blocked["status"], "blocked")
+        flagged = {item["path"] for item in blocked["violations"]}
+        self.assertEqual(flagged, {
+            "Documentation/GameplayReview/demo.mp4",
+            "Delivery/preview.txt",
+            "Assets/capture.mp4",
+            "Assets/bundle.zip",
+        })
+
+        cli_blocked = subprocess.run([sys.executable, "-B", str(SCRIPTS / "task_cache_cleanup.py"), "audit-staged", "--project-root", str(git_project), "--max-bytes", "512"], capture_output=True, text=True, **hidden_process_options())
+        self.assertEqual(cli_blocked.returncode, 2)
+        self.assertEqual(json.loads(cli_blocked.stdout)["status"], "blocked")
+
+        exempted = cleanup.audit_staged_files(git_project, max_bytes=512, allow_paths=list(flagged))
+        self.assertEqual(exempted["status"], "clean")
+
 
 if __name__ == "__main__":
     unittest.main()
