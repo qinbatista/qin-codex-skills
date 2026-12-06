@@ -422,8 +422,8 @@
     {
       "id": "optimization",
       "owner_skill": "optimization-skill",
-      "name": "Measured simplification",
-      "function": "Plan a single local command for repeatable tests, diagnostics, and multi-step operations with stable inputs and checkable results. Reuse existing tools first, verify the chosen command, and measure claimed improvements.",
+      "name": "Measured simplification and guidance ablation",
+      "function": "Plan a single local command for repeatable tests, diagnostics, and multi-step operations; replace agent-facing prose with executable types, lints, and tests first; and verify remaining instructions or Skills through pre-registered blinded A/B/C ablation and transcript leak audits.",
       "checks": [
         "optimization-units",
         "optimization-audit"
