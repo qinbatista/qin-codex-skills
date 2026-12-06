@@ -1,5 +1,5 @@
 interface:
   display_name: "Optimization Skill"
-  short_description: "Scoped optimization, guidance pruning, and blinded ablation"
+  short_description: "Scoped optimizations, enforce-first doc pruning, and blinded ablation"
   default_prompt: >-
-    Apply $optimization-skill to the authorized improvement or guidance audit. Prefer executable code, types, lints, and tests over agent-facing prose, compare representative before/after or blinded A/B/C ablation evidence in the active task, and distinguish text reduction from measured gains. Ending records useful memory and audits disposable Cache cleanup through Workflow.
+    Apply $optimization-skill to the authorized improvement or agent-text audit. Replace mechanically enforceable prose with types, lints, or tests first, delete dead prose, and use pre-registered blinded ablation with transcript leak checks to prove remaining text earns its context window. Compare representative before/after evidence in the active task and turn recurring failure modes into tests or lints, not new prose.

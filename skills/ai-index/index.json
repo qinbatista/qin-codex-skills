@@ -337,7 +337,7 @@
     },
     {
       "id": "optimization",
-      "summary": "Requested Skill/code/workflow optimization with preserved behavior",
+      "summary": "Repeatable local execution, enforce-first agent-text auditing and blinded ablation, and measured optimization",
       "document": "skills/ai-index/modules/optimization.md",
       "sources": [
         "optimization-skill"
@@ -368,25 +368,25 @@
           "summary": "Admit only an existing link-free project Cache task temporary directory from the environment."
         },
         {
-          "id": "guidance-ablation-inventory",
-          "file": "optimization-skill/scripts/guidance_ablation.py",
-          "symbol": "collect_inventory",
-          "anchor": "def collect_inventory(repo_root: Path) -> dict[str, object]:",
-          "summary": "Inventory unstructured agent-facing files, byte sizes, and mechanical-rule review signals."
+          "id": "agent-text-eval-inventory",
+          "file": "optimization-skill/scripts/agent_text_eval.py",
+          "symbol": "inventory_repo",
+          "anchor": "def inventory_repo(repo_root: Path, *, include_globs: tuple[str, ...] = (), exclude_dirs: set[str] | None = None) -> dict[str, object]:",
+          "summary": "Inventory unstructured agent-facing files, exact UTF-8 byte sizes, broken local links, and duplicate rules."
         },
         {
-          "id": "guidance-ablation-conditions",
-          "file": "optimization-skill/scripts/guidance_ablation.py",
-          "symbol": "prepare_conditions",
-          "anchor": "def prepare_conditions(repo_root: Path, work_dir: Path, spec_path: Path, replicates: int) -> dict[str, object]:",
-          "summary": "Create clean detached A/B/C ablation commits and isolated replicate worktrees differing only in text under test."
+          "id": "agent-text-eval-blind",
+          "file": "optimization-skill/scripts/agent_text_eval.py",
+          "symbol": "blind_runs",
+          "anchor": "def blind_runs(manifest_path: Path, output_dir: Path, *, seed: int | None = None, extra_redactions: tuple[str, ...] = ()) -> dict[str, object]:",
+          "summary": "Strip SHAs, branches, headers, host paths, Cache run paths, and condition labels into fail-closed judge packets."
         },
         {
-          "id": "guidance-ablation-scorecard",
-          "file": "optimization-skill/scripts/guidance_ablation.py",
-          "symbol": "build_scorecard",
-          "anchor": "def build_scorecard(grades_path: Path, blinding_key_path: Path, prune_threshold: float, probes_path: Path | None = None, audit_path: Path | None = None) -> dict[str, object]:",
-          "summary": "Unblind judge grades and probe results, enforce the pre-registered median prune rule, and report recurring failure modes."
+          "id": "agent-text-eval-scorecard",
+          "file": "optimization-skill/scripts/agent_text_eval.py",
+          "symbol": "evaluate_scorecard",
+          "anchor": "def evaluate_scorecard(",
+          "summary": "Unblind grades and probes, enforce pre-registered prune rules, flag leaks and unopened docs, and group recurring failures."
         }
       ]
     },

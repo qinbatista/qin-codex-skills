@@ -17,11 +17,11 @@ Specify the objective, inputs and their roles, requirements and output contract.
 
 Require the exact requested fields, values and format, such as `{"color":"blue"}` for color-only JSON or just `1` for a choice-only answer. Allow extra metadata, prose or wrappers only when the request, schema, validator, safety or failure contract requires them. Omit duplicate content and preserve distinct source facts and required evidence. Check the consumer before removing fields.
 
-Keep one authoritative rule per behavior, resolve contradictions and remove repetition. Before adding or keeping durable repo instructions, delete claims that restate code or types, and move mechanically enforceable constraints into types, schemas, linters or tests first. Turn recurring failure modes into automated checks instead of new prose, and use [guidance audit and blinded ablation](../optimization-skill/references/guidance-ablation-audit.md) to verify whether remaining instructions earn their context window. Use roles, tool order, autonomy limits, verbosity, delimiters and examples only when they change the result. Examples illustrate rules and follow their precedence. Avoid requests for private chain-of-thought or mandatory visible planning.
+Keep one authoritative rule per behavior, resolve contradictions and remove repetition. Use roles, tool order, autonomy limits, verbosity, delimiters and examples only when they change the result. Examples illustrate rules and follow their precedence. Avoid requests for private chain-of-thought or mandatory visible planning.
 
 Separate stable policy from run data. State reasonable assumptions and ask only for material decisions. Correct unambiguous spelling under [correct task names](../task-analyze-skill/SKILL.md#correct-task-names). Preserve quoted user prose, user data, external names and persisted/public contracts.
 
-Follow [Management's authoring rules](../management-skill/SKILL.md#authoring-rules) for English instructions, deterministic tooling and simplification.
+Follow [Management's authoring rules](../management-skill/SKILL.md#authoring-rules) for English instructions, deterministic tooling and simplification. Before adding or retaining repo or agent instruction prose, delete restatements of code/types, move mechanically enforceable constraints into types, linters, validators, or tests first, and turn recurring failure modes into executable checks rather than new prose; use [agent-text ablation](../optimization-skill/references/agent-text-ablation.md) when pruning remaining instruction sets empirically.
 
 ## Workflow
 

@@ -1,6 +1,6 @@
 ---
 name: optimization-skill
-description: "Plan local execution for repeatable work, make authorized optimizations, and audit/prune agent-facing instructions and Skills using code-first enforcement and blinded ablation."
+description: "Plan local execution for repeatable work, audit and ablate agent-facing text against executable checks, and make authorized optimizations with measured gains."
 ---
 
 # Optimization Skill
@@ -26,14 +26,14 @@ Document the command, inputs, output and failure signal. Run it here with a repr
 
 For Skill reviews, `scripts/skill_optimizer.py` optionally lists Skills with `scan <skills-root>`, flags reference or repetition issues and local tool candidates with `audit <skill-path>`, and checks references and scripts with `verify <skill-path>`. Python syntax checks run in memory. macOS AppleScript compilation fails unless `TMPDIR`, `TEMP` or `TMP` points inside the current project's `Cache/temp-*` run.
 
-## Guidance audit and blinded ablation
+## Audit and ablate agent-facing text
 
-When auditing or pruning unstructured agent-facing text (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, Skills, `.cursor/rules`, or architecture/spec docs), follow [guidance audit and blinded ablation](references/guidance-ablation-audit.md) with `scripts/guidance_ablation.py`:
+When asked to audit, shrink, or prove the value of `AGENTS.md`, Skills, `.cursor/rules`, or architecture/spec docs, follow [agent-text audit and blinded ablation](references/agent-text-ablation.md) with `scripts/agent_text_eval.py`:
 
-1. **Inventory and classify** (`inventory <repo-root>`): measure exact byte sizes and classify each claim into restates code/types (delete), mechanically enforceable (convert to type, linter, CI gate, or test first, then delete prose), or irreducible judgment call (candidate to keep only if concise).
-2. **Enforce first, then prune**: implement and verify automated checks before deleting superseded prose; shrink root instructions to what checks cannot catch.
-3. **Blinded ablation eval** (`prepare-conditions`, `audit-transcripts`, `blind-package`, `scorecard`): pick 1–2 representative real repo tasks with an objective rubric and automated probes, pre-register a prune rule (default: drop larger text unless `median(larger) - median(smaller) >= 2.0` without probe regression), run 3 fresh isolated replicates per condition (A full / B domain-only / C minimal root) on clean commits differing only in text under test, audit transcripts for opened files and leaks, and grade blinded diffs/artifacts with a separate judge model plus automated probes.
-4. **Act on the scorecard**: report scores, never-opened docs/Skills, and where extra text helped or hurt; delete sets failing the pre-registered prune rule; turn recurring failures into tests or lints, never new prose; and retire all temporary worktrees (`retire-conditions`) and Cache runs.
+1. Run `agent_text_eval.py inventory <repo-root>` to measure exact byte sizes, broken links, and duplicate rules, then classify every claim as restating code/types (delete), mechanically enforceable (convert to types, lints, CI, or tests first, then delete prose), or irreducible judgment call (candidate to keep only if concise).
+2. Enforce first and delete dead or now-enforced prose before running any ablation.
+3. For remaining non-trivial instructions or Skills (with external-cost authorization for live LLM runs), pre-register a prune rule, prepare clean isolated commits (`prepare-conditions`) differing only in agent-facing text (full vs domain-only vs minimal root), run at least 3 isolated replicates per condition with global config/Skills disabled, audit transcripts for unopened docs and leaks (`audit-transcript`), blind diffs and artifacts (`blind`), and grade with automated probes plus a separate judge model.
+4. Score with `scorecard`, report never-opened docs and where text helped or hurt, delete text failing the pre-registered prune rule within authorized scope, and convert recurring failure modes into tests or lints rather than new prose.
 
 ## Verification and measurement
 
@@ -47,4 +47,4 @@ Compare outputs and the relevant behavior, including order, side effects, errors
 
 ## Guardrails
 
-Preserve product behavior unless the user changes the goal. During an authorized guidance audit, delete dead prose and instruction sets that fail the pre-registered prune rule instead of retaining redundant rules by default. Leave unrelated optimization ideas outside the current task's scope. Publish only when authorized.
+Preserve behavior unless the user changes the goal or authorizes enforce-first replacement and pre-registered ablation pruning; replacing prose with an equivalent verified check preserves behavior. Leave incidental optimization ideas outside the current task's scope. Publish only when authorized.
