@@ -11,7 +11,7 @@ The global pack root is `~/.agents/skills`. The paths in this guide are below th
 | Write, refactor, repair, or review code and run language-neutral or Python checks | `qin-codex-skills/code-skill/SKILL.md` |
 | Create, edit, or test a reusable prompt or durable AI instructions | `qin-codex-skills/prompt-skill/SKILL.md` |
 | Select verification evidence or verify changed behavior and consequential outputs | `qin-codex-skills/verify-skill/SKILL.md` |
-| Plan local execution for repeatable tests, diagnostics, or multi-step operations, or optimize an existing code path or workflow | `qin-codex-skills/optimization-skill/SKILL.md` |
+| Plan local execution for repeatable tests, diagnostics, or multi-step operations; optimize code/workflows; or audit/prune repo instructions, Skills, cursor rules, and docs with blinded ablation evals | `qin-codex-skills/optimization-skill/SKILL.md` |
 | Recall or maintain project knowledge in Obsidian | `qin-codex-skills/project-memory-skill/SKILL.md` |
 | Maintain Skills, manage installation, or maintain project AI indexes | `qin-codex-skills/management-skill/SKILL.md` |
 

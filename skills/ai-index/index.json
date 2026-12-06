@@ -76,25 +76,11 @@
           "summary": "Query native open PIDs for each owned Windows member and readable process arguments within the checkpoint budget; return an active owner or a clear result."
         },
         {
-          "id": "cache-windows-consumer-test",
-          "file": "workflow-skill/tests/test_task_cache_cleanup.py",
-          "symbol": "TaskCacheCleanupTests.test_windows_native_consumer_check_blocks_open_file_then_deletes_after_close",
-          "anchor": "def test_windows_native_consumer_check_blocks_open_file_then_deletes_after_close(self):",
-          "summary": "Use a real Windows child to prove open-file protection and actual native deletion after the handle closes."
-        },
-        {
           "id": "cache-lsof-preflight",
           "file": "workflow-skill/scripts/task_cache_cleanup.py",
           "symbol": "_lsof_preflight",
           "anchor": "def _lsof_preflight(ps, *, deadline=None):",
           "summary": "Use bounded Darwin metadata to suppress kernel-stuck lsof; ignore unrelated process states and keep unknown observer states pending."
-        },
-        {
-          "id": "cache-lsof-preflight-test",
-          "file": "workflow-skill/tests/test_task_cache_cleanup.py",
-          "symbol": "TaskCacheCleanupTests.test_real_lsof_preflight_uses_only_process_metadata",
-          "anchor": "def test_real_lsof_preflight_uses_only_process_metadata(self):",
-          "summary": "Exercise real native metadata, exact observer matching and launch suppression; unrelated Darwin ?/?E states do not block cleanup and unknown lsof states remain pending."
         },
         {
           "id": "cache-checkpoint-record",
@@ -167,13 +153,6 @@
           "summary": "Accept an unchanged inode after device renumbering only with its original native volume UUID."
         },
         {
-          "id": "cache-legacy-cleanup-test",
-          "file": "workflow-skill/tests/test_task_cache_cleanup.py",
-          "symbol": "TaskCacheCleanupTests.test_legacy_cleanup_retains_guards_and_never_allows_new_output",
-          "anchor": "def test_legacy_cleanup_retains_guards_and_never_allows_new_output(self):",
-          "summary": "Exercise old-ledger cleanup while retaining identity, retention, live-consumer and allocation barriers."
-        },
-        {
           "id": "cache-native-lock",
           "file": "workflow-skill/scripts/task_cache_cleanup.py",
           "symbol": "_lock",
@@ -200,13 +179,6 @@
           "symbol": "_remaining_deletion",
           "anchor": "def _remaining_deletion(path, original, deadline, registry=None):",
           "summary": "Admit only the unchanged remaining subset of the original deletion proof; use native Windows change time and reject new or modified inputs."
-        },
-        {
-          "id": "cache-crash-resume-test",
-          "file": "workflow-skill/tests/test_task_cache_cleanup.py",
-          "symbol": "TaskCacheCleanupTests.test_process_death_releases_lock_and_resumes_real_partial_deletion",
-          "anchor": "def test_process_death_releases_lock_and_resumes_real_partial_deletion(self):",
-          "summary": "Kill an actual unlinking child and verify native lock recovery, safe continuation and proof/record absence."
         },
         {
           "id": "cache-descendant-lifecycle",
@@ -279,20 +251,6 @@
           "summary": "Bind per-unit delete-all scratch, final owner/hash destinations and exact necessary retained inputs before work."
         },
         {
-          "id": "cache-planned-delivery-test",
-          "file": "workflow-skill/tests/test_task_cache_cleanup.py",
-          "symbol": "TaskCacheCleanupTests.test_planned_delivery_closes_each_same_chat_unit_with_native_readback",
-          "anchor": "def test_planned_delivery_closes_each_same_chat_unit_with_native_readback(self):",
-          "summary": "Verify real native deletion and final-file preservation while another unit in the same chat stays active."
-        },
-        {
-          "id": "cache-plan-rejection-test",
-          "file": "workflow-skill/tests/test_task_cache_cleanup.py",
-          "symbol": "TaskCacheCleanupTests.test_plan_blocks_missing_handoff_and_undeclared_retention",
-          "anchor": "def test_plan_blocks_missing_handoff_and_undeclared_retention(self):",
-          "summary": "Reject changed handoff hashes, reason-only retention and unnecessary logs beside planned retry inputs."
-        },
-        {
           "id": "cache-child-environment",
           "file": "workflow-skill/scripts/task_artifact_paths.py",
           "symbol": "task_artifact_environment",
@@ -300,25 +258,11 @@
           "summary": "Bind temporary and package cache paths to the run and suppress child bytecode in source and installed Skills."
         },
         {
-          "id": "preview-cleanup-test",
-          "file": "workflow-skill/tests/test_ending_resource_audit.py",
-          "symbol": "EndingResourceAuditTests.test_runtime_actions_require_owning_tool_and_identity_bound_absence",
-          "anchor": "def test_runtime_actions_require_owning_tool_and_identity_bound_absence(self):",
-          "summary": "Verify a live preview keeps its input, its exit permits scratch removal, and a neighboring file survives."
-        },
-        {
           "id": "cache-cli-command",
           "file": "workflow-skill/scripts/task_artifact_paths.py",
           "symbol": "run_task_command",
           "anchor": "def run_task_command(project_root, task_id, command):",
           "summary": "Launch a disposable CLI with its cwd and caches inside its registered run, propagate its exit status and verify closure."
-        },
-        {
-          "id": "cache-cli-command-test",
-          "file": "workflow-skill/tests/test_task_cache_cleanup.py",
-          "symbol": "TaskCacheCleanupTests.test_disposable_cli_cleans_relative_source_files_and_tool_caches_on_exit",
-          "anchor": "def test_disposable_cli_cleans_relative_source_files_and_tool_caches_on_exit(self):",
-          "summary": "Exercise installed helper entry, relative source writes, tool caches, and successful and failing exits with transcript and source readback."
         }
       ]
     },
@@ -353,13 +297,6 @@
           "symbol": "git_added_lines",
           "anchor": "def git_added_lines(path, reference):",
           "summary": "Resolve actual changed lines for source checkers."
-        },
-        {
-          "id": "method-philosophy-contract-test",
-          "file": "code-skill/tests/test_code_writing_philosophy.py",
-          "symbol": "CodeWritingPhilosophyTests.test_direct_code_and_lifecycle_preferences_survive",
-          "anchor": "def test_direct_code_and_lifecycle_preferences_survive(self):",
-          "summary": "Protect bounded navigation, cohesive operations, parameterized variants, justified extraction and authorized verified refactoring alongside direct-code and lifecycle rules."
         }
       ]
     },
@@ -429,6 +366,27 @@
           "symbol": "_task_temporary_root",
           "anchor": "def _task_temporary_root() -> Path | None:",
           "summary": "Admit only an existing link-free project Cache task temporary directory from the environment."
+        },
+        {
+          "id": "guidance-ablation-inventory",
+          "file": "optimization-skill/scripts/guidance_ablation.py",
+          "symbol": "collect_inventory",
+          "anchor": "def collect_inventory(repo_root: Path) -> dict[str, object]:",
+          "summary": "Inventory unstructured agent-facing files, byte sizes, and mechanical-rule review signals."
+        },
+        {
+          "id": "guidance-ablation-conditions",
+          "file": "optimization-skill/scripts/guidance_ablation.py",
+          "symbol": "prepare_conditions",
+          "anchor": "def prepare_conditions(repo_root: Path, work_dir: Path, spec_path: Path, replicates: int) -> dict[str, object]:",
+          "summary": "Create clean detached A/B/C ablation commits and isolated replicate worktrees differing only in text under test."
+        },
+        {
+          "id": "guidance-ablation-scorecard",
+          "file": "optimization-skill/scripts/guidance_ablation.py",
+          "symbol": "build_scorecard",
+          "anchor": "def build_scorecard(grades_path: Path, blinding_key_path: Path, prune_threshold: float, probes_path: Path | None = None, audit_path: Path | None = None) -> dict[str, object]:",
+          "summary": "Unblind judge grades and probe results, enforce the pre-registered median prune rule, and report recurring failure modes."
         }
       ]
     },
@@ -465,25 +423,11 @@
           "summary": "Expose --existing-only and retain structured pending status and nonzero CLI exit when no usable vault exists."
         },
         {
-          "id": "vault-existing-only-test",
-          "file": "project-memory-skill/tests/test_obsidian_vault_setup.py",
-          "symbol": "ObsidianVaultSetupTests.test_existing_only_native_cli_returns_pending_without_writes",
-          "anchor": "def test_existing_only_native_cli_returns_pending_without_writes(self):",
-          "summary": "Run the real setup CLI and assert pending with no missing vault parent or Codex folder creation."
-        },
-        {
           "id": "ending-manual-policy",
           "file": "project-memory-skill/scripts/ending_memory_launch.py",
           "symbol": "prepare_launch",
           "anchor": "def prepare_launch(completed, *, project_root, memory_available, previous=None, resource_audit=True, native_delete_available=False, project_index=None, explicit_user_request=False):",
           "summary": "Default inline closure with user-managed sessions; native availability never supplies conversation creation/deletion authorization."
-        },
-        {
-          "id": "ending-manual-policy-test",
-          "file": "project-memory-skill/tests/test_ending_memory_launch.py",
-          "symbol": "EndingLaunchTests.test_real_cli_native_availability_does_not_enable_automatic_conversations",
-          "anchor": "def test_real_cli_native_availability_does_not_enable_automatic_conversations(self):",
-          "summary": "Exercise real CLI default session protection even when native deletion is available."
         }
       ]
     },
@@ -646,13 +590,6 @@
           "summary": "Exercise real CLI inspection and guarded repair of partial or malformed existing indexes without another bootstrap question."
         },
         {
-          "id": "cache-test-fixture-owner",
-          "file": "management-skill/tests/test_project_cache_artifact_policy.py",
-          "symbol": "external_fixture",
-          "anchor": "def external_fixture(task_name=\"external-policy-test\", *, cache_root=None):",
-          "summary": "Borrow the caller's Cache or close the fixture's exact registered root with the native checkpoint's standard time budget after success, failure, timeout or cancellation."
-        },
-        {
           "id": "publication-gate-owner",
           "file": "management-skill/scripts/sync_global_skills.py",
           "symbol": "run_release_gate",
@@ -709,13 +646,6 @@
           "summary": "Keep fake profile and temporary output in an isolated exact owner, retain borrowed outer owners and expose pending cleanup without masking the original failure."
         },
         {
-          "id": "cache-native-backup-test",
-          "file": "management-skill/tests/test_project_cache_artifact_policy.py",
-          "symbol": "ProjectCacheArtifactPolicyTests.test_native_time_machine_exclusion_survives_cache_recreation",
-          "anchor": "def test_native_time_machine_exclusion_survives_cache_recreation(self):",
-          "summary": "Exercise real macOS exclusion and case-equivalent native identity after Cache creation and recreation; companion unit cases cover dispatch and pre-payload failures."
-        },
-        {
           "id": "index-scope",
           "file": "management-skill/scripts/project_ai_index.py",
           "symbol": "reference_project_result",
@@ -737,32 +667,11 @@
           "summary": "Check the installed memory setup entry after CLI installation and report availability without bootstrapping external resources."
         },
         {
-          "id": "installer-candidate-closure-test",
-          "file": "management-skill/tests/test_sync_global_skills_readme.py",
-          "symbol": "SyncGlobalSkillsReadmeTest.test_candidate_gate_rebinds_inherited_cache_and_closes_success_and_failure",
-          "anchor": "def test_candidate_gate_rebinds_inherited_cache_and_closes_success_and_failure(self):",
-          "summary": "Execute successful and failing candidate children with rebound Cache paths; require all payload and run records removed while preserving the canonical control registry."
-        },
-        {
-          "id": "installer-memory-check-test",
-          "file": "management-skill/tests/test_sync_global_skills_readme.py",
-          "symbol": "SyncGlobalSkillsReadmeTest.test_cli_install_reports_memory_location_and_backup_requirement",
-          "anchor": "def test_cli_install_reports_memory_location_and_backup_requirement(self):",
-          "summary": "Verify the installer memory-check invocation and existing-vault location/backup reporting."
-        },
-        {
           "id": "test-default-temp-owner",
           "file": "management-skill/tests/test_project_cache_artifact_policy.py",
           "symbol": "ProjectCacheTestCase.run",
           "anchor": "class ProjectCacheTestCase(unittest.TestCase):",
           "summary": "Bind default tempfile allocation and child TMP/TEMP/TMPDIR to the exact project Cache fixture and restore caller state on every exit."
-        },
-        {
-          "id": "installer-memory-real-test",
-          "file": "management-skill/tests/test_sync_global_skills_readme.py",
-          "symbol": "SyncGlobalSkillsReadmeTest.test_installer_memory_check_runs_real_setup_without_creating_missing_parent",
-          "anchor": "def test_installer_memory_check_runs_real_setup_without_creating_missing_parent(self):",
-          "summary": "Execute the real post-install setup subprocess, read back its no-create status and prove missing vault parent and Codex roots remain absent."
         },
         {
           "id": "cache-index-sync",
@@ -784,13 +693,6 @@
           "symbol": "ProjectAIIndexTests.test_cache_inventory_rejects_policy_escape_and_never_follows_remote_payload",
           "anchor": "def test_cache_inventory_rejects_policy_escape_and_never_follows_remote_payload(self):",
           "summary": "Reject escaping owner paths and preserve direct-child-only remote inventories."
-        },
-        {
-          "id": "cache-child-import-test",
-          "file": "management-skill/tests/test_project_cache_artifact_policy.py",
-          "symbol": "ProjectCacheArtifactPolicyTests.test_resolved_projects_and_tasks_are_isolated_and_preserve_canonical_cache",
-          "anchor": "def test_resolved_projects_and_tasks_are_isolated_and_preserve_canonical_cache(self):",
-          "summary": "Exercise independent task directories, preserve canonical resources and verify a real child import from a short Windows working directory creates no bytecode cache."
         },
         {
           "id": "installer-closeout-merge",

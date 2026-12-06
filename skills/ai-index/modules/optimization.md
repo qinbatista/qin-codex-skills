@@ -1,6 +1,8 @@
 # Optimization
 
-Start at [SKILL.md](../../../optimization-skill/SKILL.md). [skill_optimizer.py](../../../optimization-skill/scripts/skill_optimizer.py) and [audit_global_skills.py](../../../optimization-skill/scripts/audit_global_skills.py) are the relevant helper entry points; select the one matching the requested audit/optimization. Menu-path hints use the menu text from the instruction and work across applications.
+Start at [SKILL.md](../../../optimization-skill/SKILL.md). [skill_optimizer.py](../../../optimization-skill/scripts/skill_optimizer.py), [audit_global_skills.py](../../../optimization-skill/scripts/audit_global_skills.py), and [guidance_ablation.py](../../../optimization-skill/scripts/guidance_ablation.py) are the relevant helper entry points; select the one matching the requested audit/optimization. Menu-path hints use the menu text from the instruction and work across applications.
+
+For auditing and pruning unstructured agent-facing text (`AGENTS.md`, Skills, `.cursor/rules`, docs), follow [guidance audit and blinded ablation](../../../optimization-skill/references/guidance-ablation-audit.md) with `guidance-ablation-inventory`, `guidance-ablation-conditions`, and `guidance-ablation-scorecard`: replace restatements and mechanically enforceable prose with types/lints/tests first, then prove remaining text via 3-replicate A/B/C blinded ablation with transcript leak audits and a separate judge.
 
 For a Skill entrypoint audit, compare discovery triggers, required steps, exceptions, permissions, evidence and owner links before and after. Use `skill_optimizer.py verify` for each affected Skill's references and scripts, and the [release gate](testing-release.md) for candidate and isolated-installation acceptance when delivering global Skills.
 
