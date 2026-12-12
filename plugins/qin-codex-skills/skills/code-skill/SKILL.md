@@ -1,6 +1,6 @@
 ---
 name: code-skill
-description: "Use for code creation, repair, refactoring, and review when structure, ownership, or lifecycle decisions matter. Provides general coding philosophy and Python guidance. Exact read-only lookups and mechanical commands need no code-design workflow."
+description: "Write, repair, refactor or review code using shared design rules and Python guidance. Skip exact lookups and mechanical commands."
 ---
 
 # Code Skill

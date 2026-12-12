@@ -1,6 +1,6 @@
 ---
 name: prompt-skill
-description: "Use to create, review, edit, or test reusable prompts and durable AI instructions, including prompts in code and image workflows. Ordinary prose does not trigger it."
+description: "Create, review or test reusable prompts and durable AI instructions, including prompts in code and image workflows. Ordinary prose does not trigger it."
 ---
 
 # Prompt Skill

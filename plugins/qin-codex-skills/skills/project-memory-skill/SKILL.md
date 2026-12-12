@@ -1,6 +1,6 @@
 ---
 name: project-memory-skill
-description: "Maintain centralized Obsidian project knowledge, recall exact project/module/file/symbol context, and consolidate durable outcomes and relationships."
+description: "Recall or record project decisions in Obsidian by project, module, file or symbol. Use for durable knowledge and inline project closeout."
 ---
 
 # Project Memory

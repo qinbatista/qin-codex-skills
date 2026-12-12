@@ -1,5 +1,4 @@
 interface:
-  display_name: "Optimization Skill"
-  short_description: "Optimization, enforce-first pruning, and blinded ablation"
-  default_prompt: >-
-    Apply $optimization-skill to the authorized improvement or agent-text audit. Replace mechanically enforceable prose with types, lints, or tests first, delete dead prose, and use pre-registered blinded ablation with transcript leak checks to prove remaining text earns its context window. Compare representative before/after evidence in the active task and turn recurring failure modes into tests or lints, not new prose.
+  display_name: "Optimization"
+  short_description: "Measure performance and audit agent instructions"
+  default_prompt: "Use $optimization-skill to measure this workflow and verify whether the proposed change improves it."

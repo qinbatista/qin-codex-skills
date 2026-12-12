@@ -100,11 +100,10 @@ class PromptContractTests(unittest.TestCase):
         self.assertIn("complete the authorized implementation and available focused checks first", verification)
 
     def test_completion_entry_points_keep_recovery_and_result_states_visible(self):
-        for relative in ("task-analyze-skill/agents/openai.yaml", "workflow-skill/agents/openai.yaml", "verify-skill/agents/openai.yaml"):
-            with self.subTest(relative=relative):
-                metadata = (SKILL_ROOT.parent / relative).read_text(encoding="utf-8")
-                self.assertIn("recoverable failures", metadata)
-                self.assertLess(len(metadata), 750)
+        task_entry = (SKILL_ROOT.parent / "task-analyze-skill/SKILL.md").read_text(encoding="utf-8")
+        policy = task_entry.split("## Complete action requests\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("After a failure, diagnose the cause, repair it within scope", policy)
+        self.assertIn("State a blocker's exact cause and minimum external change needed", policy)
         template = (SKILL_ROOT.parent / "task-analyze-skill/assets/global-agents-entry-rule.md").read_text(encoding="utf-8")
         self.assertIn("task-analyze-skill/SKILL.md#complete-action-requests", template)
         self.assertIn("observable acceptance criteria", template)
@@ -136,13 +135,6 @@ class PromptContractTests(unittest.TestCase):
         for concept in ("final response", "exact Skill name", "step", "reason", "delegated", "Skills: none"):
             self.assertIn(concept.lower(), template.lower())
         self.assertNotIn("Every user-facing progress update must repeat", template)
-        for relative in ("task-analyze-skill/agents/openai.yaml", "workflow-skill/agents/openai.yaml"):
-            with self.subTest(relative=relative):
-                metadata = (SKILL_ROOT.parent / relative).read_text(encoding="utf-8")
-                for concept in ("final", "step", "reason", "branches"):
-                    self.assertIn(concept, metadata.lower())
-                self.assertNotIn("every progress update and phase transition", metadata)
-                self.assertLess(len(metadata), 750)
 
 
 if __name__ == "__main__":

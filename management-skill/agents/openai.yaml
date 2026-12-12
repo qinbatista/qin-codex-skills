@@ -1,4 +1,4 @@
 interface:
-  display_name: "management-skill"
-  short_description: "Maintain, install, and publish managed skills"
-  default_prompt: "Keep stable rules and essential workflow concise, reuse local code for deterministic steps, and keep run data in task Cache. Update Skills only for authorized reusable changes, verify in-task, install recoverably, and publish only when authorized."
+  display_name: "Skill Management"
+  short_description: "Maintain Skills, project AI indexes and releases"
+  default_prompt: "Use $management-skill to check this Skill pack for installation and routing issues."

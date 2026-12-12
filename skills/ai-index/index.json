@@ -332,6 +332,20 @@
           "symbol": "PromptContractTests action completion cases",
           "anchor": "def test_action_requests_require_delivery_and_recovery_before_stopping(self):",
           "summary": "Locate the adjacent checks for upfront acceptance, recovery, limited questions and interim updates, evidenced blockers and verified delivery across execution entries."
+        },
+        {
+          "id": "completion-entry-points",
+          "file": "prompt-skill/tests/test_prompt_contract.py",
+          "symbol": "PromptContractTests.test_completion_entry_points_keep_recovery_and_result_states_visible",
+          "anchor": "def test_completion_entry_points_keep_recovery_and_result_states_visible(self):",
+          "summary": "Check recovery and delivery through the actual entry point and its completion policy."
+        },
+        {
+          "id": "reporting-entry-points",
+          "file": "prompt-skill/tests/test_prompt_contract.py",
+          "symbol": "PromptContractTests.test_skill_reporting_is_reachable_from_always_loaded_and_skill_entries",
+          "anchor": "def test_skill_reporting_is_reachable_from_always_loaded_and_skill_entries(self):",
+          "summary": "Check the reporting links from Workflow and the global guidance template to Task Analyze."
         }
       ]
     },
@@ -714,6 +728,27 @@
           "symbol": "install_global_agents",
           "anchor": "def install_global_agents(source_dir, skills_dir, *, startup_only=False, closeout_only=False):",
           "summary": "Recoverably install the selected explicit global guidance mode with idempotence and exact backup restoration."
+        },
+        {
+          "id": "skill-routing-test",
+          "file": "management-skill/tests/test_sync_global_skills_readme.py",
+          "symbol": "SyncGlobalSkillsReadmeTest.test_general_routing_table_matches_the_managed_pack",
+          "anchor": "def test_general_routing_table_matches_the_managed_pack(self):",
+          "summary": "Resolve the full routing table against the pack that owns the guide."
+        },
+        {
+          "id": "skill-interface-test",
+          "file": "management-skill/tests/test_sync_global_skills_readme.py",
+          "symbol": "SyncGlobalSkillsReadmeTest.test_skill_identity_and_launcher_metadata",
+          "anchor": "def test_skill_identity_and_launcher_metadata(self):",
+          "summary": "Check Skill identity and launcher metadata across the managed pack."
+        },
+        {
+          "id": "release-workflow-test",
+          "file": "management-skill/tests/test_global_skill_regression_gate.py",
+          "symbol": "GlobalSkillRegressionGateTests.test_catalog_previews_steps_and_keeps_verification_in_task",
+          "anchor": "def test_catalog_previews_steps_and_keeps_verification_in_task(self):",
+          "summary": "Check active-task verification and inline closeout in the release policy."
         },
         {
           "id": "installer-closeout-real-test",

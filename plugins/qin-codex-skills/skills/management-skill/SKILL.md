@@ -1,6 +1,6 @@
 ---
 name: management-skill
-description: "Automatically maintain project AI indexes and concise root guidance; maintain, install or publish global skills, and repair legacy Skill directories and references."
+description: "Create, update, install or publish Skills, repair Skill paths, and maintain project AI indexes and root guidance."
 ---
 
 # Skill Management

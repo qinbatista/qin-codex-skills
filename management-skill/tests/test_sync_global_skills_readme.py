@@ -467,9 +467,13 @@ with publisher.temporary_workspace("check-") as directory:
 
     def test_general_routing_table_matches_the_managed_pack(self):
         guide = SKILLS_DIR / "task-analyze-skill" / "references" / "global-skill-routing.md"
-        table = [line.split("|")[2].strip() for line in guide.read_text(encoding="utf-8").splitlines() if line.startswith("|")]
-        entries = [f"`qin-codex-skills/{skill}/SKILL.md`" for skill in sync_global_skills.PRIMARY_SKILL_ORDER]
-        self.assertCountEqual(table[2:], entries)
+        rows = [line.split("|")[2].strip() for line in guide.read_text(encoding="utf-8").splitlines() if line.startswith("|")][2:]
+        entries = []
+        for row in rows:
+            link = re.fullmatch(r"\[[^]]+\]\(([^)]+)\)", row)
+            self.assertIsNotNone(link, row)
+            entries.append((guide.parent / link.group(1)).resolve(strict=True))
+        self.assertCountEqual(entries, [SKILLS_DIR / name / "SKILL.md" for name in sync_global_skills.PRIMARY_SKILL_ORDER])
 
     def test_legacy_readme_is_compact_and_uses_english_guidance(self):
         readme = sync_global_skills.build_readme(self.primary_skill_paths(), language="zh")
@@ -585,21 +589,21 @@ with publisher.temporary_workspace("check-") as directory:
         self.assertEqual(json.loads(sync_global_skills.run_command(publish, cwd=source).stdout)["status"], "current")
 
 
-    def test_available_agent_short_descriptions_are_at_most_64_characters(self):
-        available_agent_paths = [SKILLS_DIR / skill_name / "agents" / "openai.yaml" for skill_name in sync_global_skills.APPROVED_GLOBAL_SKILL_NAMES if (SKILLS_DIR / skill_name / "agents" / "openai.yaml").exists()]
-
-        self.assertGreaterEqual(len(available_agent_paths), 7)
-        for agent_path in available_agent_paths:
-            description_match = re.search(r'^  short_description: "([^"]+)"$', agent_path.read_text(encoding="utf-8"), re.M)
-            self.assertIsNotNone(description_match, agent_path)
-            self.assertLessEqual(len(description_match.group(1)), 64, agent_path)
-
-
-
-
-
-
-
+    def test_skill_identity_and_launcher_metadata(self):
+        for name in sync_global_skills.PRIMARY_SKILL_ORDER:
+            with self.subTest(skill=name):
+                folder = SKILLS_DIR / name
+                metadata = sync_global_skills.read_skill_metadata(folder)
+                self.assertEqual(metadata["name"], name)
+                self.assertTrue(metadata["description"].strip())
+                self.assertLessEqual(len(metadata["description"]), 1024)
+                interface = (folder / "agents" / "openai.yaml").read_text(encoding="utf-8")
+                block = re.search(r"(?m)^interface:\n((?:  .+\n?)+)", interface)
+                self.assertIsNotNone(block)
+                fields = {key: json.loads(value) for key, value in re.findall(r'^  (\w+): (".*")$', block.group(1), re.M)}
+                self.assertTrue(fields["display_name"].strip())
+                self.assertTrue(25 <= len(fields["short_description"]) <= 64)
+                self.assertEqual(re.findall(r"\$[\w-]+", fields.get("default_prompt", "")), [f"${name}"])
 
     def test_repository_snapshot_contains_every_local_readme_reference(self):
         with tempfile.TemporaryDirectory() as temp_dir:

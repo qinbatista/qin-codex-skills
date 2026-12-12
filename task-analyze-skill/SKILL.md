@@ -1,6 +1,6 @@
 ---
 name: task-analyze-skill
-description: "Define the final result and acceptance criteria, complete and verify authorized work in the active task, and manage the project AI index, chat names, and final Skill and memory reporting."
+description: "Start, resume or close project work. Define acceptance criteria, follow through on delivery, and handle chat naming and final Skill and memory reporting."
 ---
 
 # Task Analyze

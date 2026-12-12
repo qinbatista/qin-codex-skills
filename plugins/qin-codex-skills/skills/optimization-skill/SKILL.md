@@ -1,6 +1,6 @@
 ---
 name: optimization-skill
-description: "Plan local execution for repeatable work, audit and ablate agent-facing text against executable checks, and make authorized optimizations with measured gains."
+description: "Optimize code or workflows, audit agent instructions and Skills, or plan repeatable local checks. Measure gains and use blinded ablation for pruning."
 ---
 
 # Optimization Skill

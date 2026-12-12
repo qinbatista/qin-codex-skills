@@ -59,18 +59,19 @@ class GlobalSkillRegressionGateTests(unittest.TestCase):
 
     def test_catalog_previews_steps_and_keeps_verification_in_task(self):
         policy = GATE.load_catalog(PROJECT_ROOT)["policy"]
-        self.assertEqual(policy["workflow_version"], 5)
-        self.assertFalse(policy["ending_parent_wait_allowed"])
-        self.assertEqual(policy["ending_launch_completion"], "app_creation_acknowledgement")
-        self.assertEqual(policy["ending_recovery_owner"], "ending")
-        self.assertEqual(policy["ending_completion"], "ending_owned_branch_readbacks_and_verified_native_self_deletion")
+        self.assertEqual(policy["workflow_version"], 6)
+        self.assertEqual(policy["ending_placement"], "active_task")
+        self.assertEqual(policy["ending_completion"], "inline_guidance_memory_and_resource_readback")
+        self.assertEqual(policy["codex_sessions"], "user_managed")
+        for obsolete in ("ending_creation_requires_native_delete_route", "ending_launch_completion", "ending_origin_recovery"):
+            self.assertNotIn(obsolete, policy)
         self.assertEqual(policy["execution_preview"], "brief_goal_and_steps_before_execution")
         self.assertEqual(policy["action_request_completion"], "execute_recover_deliver_or_evidenced_blocker")
         self.assertEqual(policy["skill_usage_reporting"], "final_only_actual_use_steps_and_reasons")
         self.assertEqual(policy["verification_owner"], "active_task")
         self.assertEqual(policy["ending_purpose"], "memory_resources_and_project_index")
         self.assertEqual(policy["project_index_lifecycle"], "start_resume_intent_structure_finish")
-        self.assertEqual(policy["missing_memory"], "bootstrap_vault_then_skip_absent_matching_note")
+        self.assertEqual(policy["missing_memory"], "respect_vault_creation_scope_then_skip_absent_matching_note")
         self.assertTrue(policy["process_contract_is_not_result_memory"])
 
     def test_catalog_preserves_safe_install_and_publication_separation(self):

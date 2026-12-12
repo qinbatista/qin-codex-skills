@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "qin-codex-skills",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Eight Codex skills for task delivery, coding, prompting, verification, optimization, memory, and project management.",
   "repository": "https://github.com/qinbatista/qin-codex-skills",
   "author": { "name": "Qin" },

@@ -1,6 +1,6 @@
 ---
 name: verify-skill
-description: "Verify consequential changes inside the active task with the smallest check that demonstrates the requested behavior."
+description: "Verify changed behavior or a consequential result in the active task. Choose the smallest real test or output check that demonstrates success."
 ---
 
 # Verify

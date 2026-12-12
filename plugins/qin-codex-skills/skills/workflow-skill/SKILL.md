@@ -1,6 +1,6 @@
 ---
 name: workflow-skill
-description: "Coordinate parallel work, Monitor Mode and bounded verification. Release task-owned CPU/GPU work, RAM, GPU memory, disk, connections and applications as steps finish. Also use for requested Cache/temp-* cleanup of one project, all Codex projects or the whole computer."
+description: "Coordinate Git delivery, parallel work and Monitor Mode. Manage task resources and requested Cache/temp-* cleanup across projects or the whole computer."
 ---
 
 # Workflow
