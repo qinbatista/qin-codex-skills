@@ -17,7 +17,7 @@ State the concrete final result, what will prove it, and any required delivery b
 
 For repeatable tests, diagnostics or multi-step work with stable inputs and checkable results, plan a local command and acceptance check using [Optimization's local execution guidance](../optimization-skill/SKILL.md#run-repeatable-work-locally).
 
-An action request authorizes its necessary in-scope steps. Carry out every technically viable step within that authority. Use evidence and reasonable reversible assumptions to resolve routine choices without asking. Ask only for indispensable input, a decision only the user can make, or required authorization. Ask for the exact dependency once and continue independent work while waiting.
+An action request authorizes its necessary in-scope steps. Carry out every technically viable step within that authority. Use evidence and reasonable reversible assumptions to resolve routine choices without asking. Ask only for indispensable input, a decision only the user can make, or required authorization. When a follow-up narrows scope, remove excluded targets from pending reads, edits and delivery. Keep the original goal for the rest. Ask for the exact dependency once and continue independent work while waiting.
 
 After a failure, diagnose the cause, repair it within scope, and retry the affected step or use another authorized approach. Use [Workflow's ready-work policy](../workflow-skill/SKILL.md#keep-work-moving) for external dependencies. Take the next useful action after failed attempts, unverified outcomes and expired check budgets. Share verified milestones and material changes. Never use an interim update to list unfinished work or hand back a step you can perform.
 

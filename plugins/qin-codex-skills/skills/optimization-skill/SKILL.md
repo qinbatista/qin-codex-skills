@@ -15,7 +15,7 @@ Optimize only the requested code, prompt, Skill or process. Briefly state the in
 
 For repeatable tests, diagnostics or other multi-step work with explicit inputs and checkable results, prefer one local command using an existing runner, CLI or script. Add a small parameterized helper in the owning project or Skill only when authorized and justified by reuse. Keep one-run adapters in task Cache.
 
-Document the command, inputs, output and failure signal. Run it here with a representative input to verify the output and any failure behavior material to acceptance. Use the evidence to guide diagnosis.
+Document the command, inputs, output and failure signal. Run it here with a representative input to verify the output and any failure behavior material to acceptance. For a routing change, replay the same requests against both versions. Check missed matches, unintended matches and whether the selected instructions reach the right consumer.
 
 ## Workflow
 
@@ -42,7 +42,7 @@ Compare outputs and the relevant behavior, including order, side effects, errors
 - Use comparable inputs, scope, configuration, and acceptance criteria.
 - Report end-to-end time and resource use, including retry overhead. Use component timings to explain those totals.
 - Count cached input and reasoning output separately without double-counting.
-- Support stable speed or cost claims with repeated, preferably alternating trials that pass acceptance. Report text size as text size. Token and runtime savings require measurement.
+- Support stable speed or cost claims with repeated, preferably alternating trials that pass acceptance. Measure text size, token use and runtime separately.
 - State any missing comparison or independent verification. Avoid starting unrelated infrastructure to fill an evidence gap.
 
 ## Guardrails

@@ -7,7 +7,9 @@ description: Route qin-codex-skills work to its eight global Skill owners, proje
 
 Start with `project_ai_index.py route --project-root ROOT` from the installed Management Skill to read only the compact module menu. Select `--module ID`, then `--target TARGET` to read the current method or bounded key-line fragment. [index.json](index.json) owns the maintained metadata; do not load the whole manifest for routine navigation. For every local code edit, including tests, use [code navigation](../../management-skill/references/project-ai-index.md#code-navigation), exact-scope memory and only necessary related contracts. Reuse unchanged context and refresh touched targets after edits. The source directories contain the public global Skills; this index is project-only and must never be installed globally or bundled as a plugin Skill.
 
-Choose shared rules by the action:
+For Skill selection or overlap, start with [Management](modules/management.md) and check the nearest competing route. For a package mismatch, compare the maintained entry with its [plugin release](modules/plugin-release.md) and run the [catalog checks](modules/testing-release.md).
+
+Choose shared rules by the action.
 
 | Action | Read |
 | --- | --- |

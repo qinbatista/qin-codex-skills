@@ -11,7 +11,7 @@ Briefly explain the intended steps. Resolve the vault through Project Memory and
 
 ## Maintain
 
-Maintain each Skill in its source directory. Global Skills own reusable rules and preferences. Project Skills own concrete implementations.
+For a Skill review, compare one request that should select it with a similar request owned elsewhere. Put the distinction in the description. Follow the selected route to its actual input, action and success check. Fix the source first and verify generated copies through their publisher.
 
 ### Automatic project AI index
 
@@ -39,7 +39,7 @@ Preserve unrelated edits, installed Skills and private history. Verify changed b
 
 ### Promote rules without multiplying owners
 
-For authorized cross-project audits, promote a rule only with evidence from distinct consumers or an explicit global preference. Keep product identifiers, configuration values, provider settings, incidents and acceptance records with their project owners.
+For a cross-project audit, group checkouts by verified repository and revision. Review local differences separately. Promote a rule only with evidence from distinct consumers or an explicit global preference. Keep product identifiers, configuration values, provider settings, incidents and acceptance records with their project owners.
 
 Extend an existing Skill or focused reference first. Code owns state, lifecycle and side effects. Verify owns acceptance evidence. Workflow owns coordination, Git, browser surfaces and resources. Project Memory owns durable knowledge. Link to the owner and add only local constraints. Remove copied procedures when consolidating. Keep one source definition across installations and add project adapters only for real domain contracts.
 

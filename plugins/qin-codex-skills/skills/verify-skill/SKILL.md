@@ -42,7 +42,7 @@ Use [portable, quiet execution](../code-skill/references/skill-platform-compatib
 
 ## Bind evidence to the actual target
 
-Identify the consumer and claim. Confirm the workspace and version loaded by a running service. Bind material evidence to the source revision or hash, served process or installed artifact, effective configuration, runtime/ABI and provider/environment. Keep secrets out of evidence and use existing reporting.
+Choose an observation that would differ if the change were missing. For a service, identify the caller, workspace and version actually serving the request. For a routing rule, resolve a matching case and a neighboring case to their intended owners. Bind material evidence to the source revision or hash, served process or installed artifact, effective configuration, runtime/ABI and provider/environment. Keep secrets out of evidence and use existing reporting.
 
 - Source review and hashes establish source evidence. Mocks and synthetic fixtures cover modeled contracts. Verify runtime claims through the affected consumer.
 - Report the actual surface, whether browser, desktop application, emulator, simulator, physical device, store package or provider backend. Run supported checks and state outstanding surfaces.

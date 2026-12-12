@@ -27,7 +27,7 @@ Follow [Management's authoring rules](../management-skill/SKILL.md#authoring-rul
 
 1. Inspect the existing prompt, direct consumer or validator, relevant inputs and observed failures.
 2. Replace ambiguous or conflicting guidance with the smallest complete instruction.
-3. Verify within this active task. Check semantic correctness and format with representative inputs. Read back simple value-only edits. Do not start the whole project or compile it to check a prompt unless requested.
+3. Verify within this active task. Use one ordinary input and one ambiguous or missing input that changes the answer. Check semantic correctness and exact output format against the consumer. Read back simple value-only edits. Do not start the whole project or compile it to check a prompt unless requested.
 4. Deliver the artifact and evidence under [Task Analyze's action completion rule](../task-analyze-skill/SKILL.md#complete-action-requests). Report untested provider behavior or repeatability. For repeatability, one good sample does not prove stability.
 5. Ending's memory branch consolidates facts through [inline closeout](../project-memory-skill/SKILL.md#inline-guidance-memory-and-resource-closure) and performs no product verification or code repair. Use [Workflow's resource audit](../workflow-skill/references/ending-resource-audit.md) for resource closure.
 
