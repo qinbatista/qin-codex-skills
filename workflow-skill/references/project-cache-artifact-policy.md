@@ -6,6 +6,15 @@ Before any task-selected write, classify maintained source, final deliverables, 
 
 Reserve `Cache/remote-*` for a verified synchronization contract. The Git-tracked project code or configuration must identify the lasting consumer, the exact synchronized files or a narrowly defined allowlist, and the native destination and sync route. This can include JSON, images, or configuration used by maintained code, or a required server-synchronized payload. Git-tracked source stays in Git. The remote payload contains only the current, directly usable files declared by that contract. Stage new data in `temp-*`, publish the accepted files through the native owner, and read back the synchronized bytes and consumer references. Keep canonical originals, required history and active local runtime data with their native owners. When a versioned mirror under `Cache/remote-*` supersedes an older version directory (for example, `versions/1.0` replaced by `versions/1.0.0` in `index.json`), verify zero remaining index references and zero open handles and immediately prune the unindexed superseded version directory instead of letting multi-GB orphaned mirrors accumulate under a `remote-*` prefix.
 
+## Contents
+
+- [Git exclusions](#never-commit-review-media-capture-folders-or-build-artifacts-into-git) and [staging checks](#before-staging-and-committing)
+- [Plan before producing files](#plan-before-producing-files) and [run disposable commands](#disposable-cli-working-directory)
+- [Separate executions and continuation](#separate-executions-and-continuation)
+- [Preserve real owners](#preserve-real-owners) and [migrate misplaced scratch](#migrate-existing-misplaced-scratch)
+- [Test file placement](#test-file-placement) and [portable paths](#portable-paths-and-external-resources)
+- [Project structure and cleanup](#project-structure-and-cleanup)
+
 ## Never commit review media, capture folders, or build artifacts into Git
 
 - **Universal default destination**: Any temporary file, CLI test folder, command output, frame sequence, screenshot, or video/recording without another explicitly declared project or user destination MUST be created inside the owning project's ignored `Cache/temp-<task>/` run (allocated via `task_artifact_paths.py`). Only write to a different directory when the project contract or user explicitly specifies that exact authoritative owner.

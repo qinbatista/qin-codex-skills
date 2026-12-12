@@ -4,6 +4,14 @@ This global function maintains the current task project's navigation and stable 
 
 The always-loaded global `AGENTS.md` must carry the startup gate; a discoverable Skill body alone cannot enforce entry. Management's explicit `install-global-agents --startup-only` installs that block with a recoverable backup while preserving other instructions. Ordinary deployment reports activation gaps, including a global override. Verify a fresh session and the actual target project; a previously running session or a successful helper test alone does not prove that the question appeared.
 
+## Contents
+
+- [Current project scope](#current-project-scope) and [index ownership](#one-project-owner)
+- [AI Index Compression](#ai-index-compression) and [Cache management](#current-cache-management)
+- [Start, change and finish](#start-change-and-finish)
+- [Code navigation](#code-navigation) and [when to consider a redesign](#unrelated-context-and-redesign)
+- [Helper commands](#portable-helper)
+
 ## Current project scope
 
 Choose the current project from the user's main work scope before any index check. Reading, searching, comparing or consulting another project, dependency or shared source is reference work and does not switch the current project. Continue that authorized lookup without AI-index prompts, first-bootstrap consent, creation, repair or maintenance in the reference project. This applies even when consulted source instructions request their own gate, and during finish or Ending. Only an explicit change of the main work project selects a new current project; a projectless conversation has no index to create.

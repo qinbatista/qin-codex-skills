@@ -4,6 +4,14 @@ Use this workflow when the user requests Cache or `temp-*` cleanup, or for exact
 
 Automatic checkpoints clean exact predecessors and registered completed/obsolete disposable runs immediately after fresh guards pass. Foreign working runs require at least 24 hours without activity. This standing authorization does not require another request. Broad filesystem discovery builds the index when requested; subsequent checkpoints use that local index rather than repeatedly traversing the whole computer.
 
+## Contents
+
+- [Registry and checkpoint commands](#local-index-and-executable-checkpoints)
+- [Release after handoff](#end-goal-consumption-and-bounded-current-index) and [repair Cache naming](#project-cache-naming-and-producer-repair)
+- [Select the requested scope](#select-the-requested-scope) and [check runs and consumers](#check-exact-runs-and-consumers)
+- [Startup countdown for recent tasks](#startup-countdown-for-recent-tasks)
+- [Traverse and delete eligible temporary directories](#traverse-and-delete-eligible-temporary-directories)
+
 ## Local index and executable checkpoints
 
 Run `scripts/task_cache_cleanup.py` from the installed Workflow Skill. Its local operational registry holds the exact project/task/run identity and cleanup plan. Allocation registers a default plan before payloads: `delete: ["."]`, `outputs: []`, `retain: []`, `trigger: "verified-result-reported"`, and a purpose. Describe the actual unit purpose before implementation. Refine only needed destinations/retention through `plan`; never register source or native runtime data as disposable.
