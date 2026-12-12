@@ -605,6 +605,25 @@ with publisher.temporary_workspace("check-") as directory:
                 self.assertTrue(25 <= len(fields["short_description"]) <= 64)
                 self.assertEqual(re.findall(r"\$[\w-]+", fields.get("default_prompt", "")), [f"${name}"])
 
+    def test_distributed_skill_links(self):
+        files = {path for skill in self.primary_skill_paths() for path in skill.rglob("*")
+                 if path.is_file() and install_skill_pack.skill_file(path.relative_to(skill))}
+        documents = {path: path.read_text(encoding="utf-8") for path in files if path.suffix == ".md"}
+        headings = {}
+        for path, text in documents.items():
+            titles = re.findall(r"^#{1,6} (.+)$", text, re.M)
+            headings[path] = {re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-") for title in titles}
+        for path, text in documents.items():
+            for link in re.findall(r"\]\(([^ )\n]+)\)", text):
+                if re.match(r"[a-zA-Z][\w+.-]*:", link):
+                    continue
+                with self.subTest(document=path.relative_to(SKILLS_DIR), link=link):
+                    relative, separator, anchor = link.partition("#")
+                    target = (path.parent / relative).resolve() if relative else path
+                    self.assertIn(target, files, f"Link leaves the distributed Skill pack: {link}")
+                    if separator and target in documents:
+                        self.assertIn(anchor, headings[target], f"Missing section in {target.name}: {anchor}")
+
     def test_repository_snapshot_contains_every_local_readme_reference(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             sandbox = Path(temp_dir)

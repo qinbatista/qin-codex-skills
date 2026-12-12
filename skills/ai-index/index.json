@@ -737,6 +737,13 @@
           "summary": "Resolve the full routing table against the pack that owns the guide."
         },
         {
+          "id": "distributed-links-test",
+          "file": "management-skill/tests/test_sync_global_skills_readme.py",
+          "symbol": "SyncGlobalSkillsReadmeTest.test_distributed_skill_links",
+          "anchor": "def test_distributed_skill_links(self):",
+          "summary": "Check local Markdown destinations and heading fragments against the files selected by the grouped installer."
+        },
+        {
           "id": "skill-interface-test",
           "file": "management-skill/tests/test_sync_global_skills_readme.py",
           "symbol": "SyncGlobalSkillsReadmeTest.test_skill_identity_and_launcher_metadata",

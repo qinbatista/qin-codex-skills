@@ -9,7 +9,9 @@ Use this reference when `verify-skill` needs to judge whether visible output is 
 - [Web, App, And Product UI](#web-app-and-product-ui)
 - [Documents, PDFs, Reports, And Slides](#documents-pdfs-reports-and-slides)
 - [Images, Artwork, And Generated Visual Assets](#images-artwork-and-generated-visual-assets)
-- [Verification Output](#verification-output)
+- [Data Visualizations And Dashboards](#data-visualizations-and-dashboards)
+- [Video, Motion, And Animation](#video-motion-and-animation)
+- [Verdict Rules](#verdict-rules)
 
 ## Core Procedure
 

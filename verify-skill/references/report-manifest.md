@@ -14,6 +14,7 @@ Use this JSON shape for `scripts/generate_test_pdf_report.py`.
 - [`test_cases`](#test_cases)
 - [Evidence contract](#evidence-contract)
 - [Compactness and layout behavior](#compactness-and-layout-behavior)
+- [Formatting guidance](#formatting-guidance)
 
 ## Required top-level fields
 
@@ -230,7 +231,9 @@ Do not write a pass case whose output is only `OK`, `PASS`, `done`, `works`, or 
 
 The bundled PDF generator rejects passing cases that are missing `input`, `used`, `output`, or `pass_reason`, and rejects passing cases whose `output` is only a bare status word.
 
-Top-level compactness control:
+## Compactness and layout behavior
+
+Set the default level of detail for the report at the top of the manifest.
 
 ```json
 {
