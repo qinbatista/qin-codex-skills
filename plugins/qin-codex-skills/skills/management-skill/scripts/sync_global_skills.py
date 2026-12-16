@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "workflow-skill" / "scripts"))
+from check_linear_history import check_linear_history
 from task_artifact_paths import RUN_NAME_RE, resolve_task_artifact_root, task_artifact_scope, validate_task_directory, verify_cache_git
 
 
@@ -1811,7 +1812,11 @@ def integrate_publication_upstream(source_dir, upstream, include_commits=None):
         return False
     if ahead_commits and any(commit not in unpublished_before_fetch for commit in ahead_commits):
         raise RuntimeError("Publication pending: divergent commits were already published; preserve history instead of rebasing them")
-    command = ["git", "-c", "core.editor=true", "rebase", "--no-rebase-merges", "--no-autostash", fetched_head] if ahead_commits else ["git", "merge", "--no-autostash", "--ff-only", fetched_head]
+    if ahead_commits:
+        command = ["git", "-c", "core.editor=true", "-c", "rebase.updateRefs=false",
+                   "rebase", "--no-rebase-merges", "--no-autostash", fetched_head]
+    else:
+        command = ["git", "merge", "--no-autostash", "--ff-only", fetched_head]
     with preserved_source_changes(source_dir):
         try:
             run_command(command, cwd=source_dir)
@@ -1822,8 +1827,12 @@ def integrate_publication_upstream(source_dir, upstream, include_commits=None):
 
 
 def remote_branch_head(source_dir, upstream):
-    output = run_command(["git", "ls-remote", upstream["push_url"], upstream["reference"]], cwd=source_dir).stdout.strip()
-    return output.split()[0] if output else ""
+    output = run_command(["git", "ls-remote", "--refs", upstream["push_url"], upstream["reference"]], cwd=source_dir).stdout
+    for line in output.splitlines():
+        commit, ref = line.split("\t", 1)
+        if ref == upstream["reference"]:
+            return commit
+    return ""
 
 
 @contextmanager
@@ -1949,6 +1958,7 @@ def push(repository, source_dir, message, dry_run, skills_dir=None, include_path
                 raise RuntimeError(f"Publication pending: source changed during release validation; local commit {local_head} remains unpushed")
             if publication_upstream(source_dir) != upstream or repository_head(source_dir) != local_head:
                 raise RuntimeError("Publication pending: branch, upstream or HEAD changed after validation; retry the new source through validation")
+            check_linear_history(source_dir, integrated_remote_head, local_head)
             try:
                 run_command(["git", "push", upstream["remote"], f"{local_head}:{upstream['reference']}"], cwd=source_dir)
             except subprocess.CalledProcessError as error:

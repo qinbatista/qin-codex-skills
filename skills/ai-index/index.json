@@ -24,7 +24,7 @@
     },
     {
       "id": "workflow",
-      "summary": "Ready-work coordination, Git delivery and exact project Cache resource ownership",
+      "summary": "Repository-specific Git routing, linear delivery, task coordination and project Cache ownership",
       "document": "skills/ai-index/modules/workflow.md",
       "sources": [
         "workflow-skill"
@@ -40,6 +40,13 @@
         }
       ],
       "code_targets": [
+        {
+          "id": "linear-delivery",
+          "file": "workflow-skill/scripts/check_linear_history.py",
+          "symbol": "check_linear_history",
+          "anchor": "def check_linear_history(repo, base, tip):",
+          "summary": "Check that the destination commit is preserved and that no new commit has multiple parents."
+        },
         {
           "id": "cache-retention-update",
           "file": "workflow-skill/scripts/task_cache_cleanup.py",
@@ -629,14 +636,14 @@
           "file": "management-skill/scripts/sync_global_skills.py",
           "symbol": "integrate_publication_upstream",
           "anchor": "def integrate_publication_upstream(source_dir, upstream, include_commits=None):",
-          "summary": "Fetch the configured branch and reject incoming or outgoing merge commits before changing the working branch or its index."
+          "summary": "Reject incoming and outgoing merges, then fast-forward or rebase unpublished commits without moving other local refs."
         },
         {
           "id": "publication-upstream-merge-test",
           "file": "management-skill/tests/test_sync_global_skills_readme.py",
           "symbol": "SyncGlobalSkillsReadmeTest.test_publication_rejects_an_incoming_merge_beneath_a_linear_tip",
           "anchor": "def test_publication_rejects_an_incoming_merge_beneath_a_linear_tip(self):",
-          "summary": "Reject a remote merge below a single-parent tip and preserve the original branch, staged changes and untracked files in a real Git fixture."
+          "summary": "Reject a buried merge and preserve the original index and files. The adjacent rebase case covers destination ancestry and unrelated branch tips."
         },
         {
           "id": "regression-command-owner",

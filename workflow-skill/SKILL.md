@@ -1,9 +1,11 @@
 ---
 name: workflow-skill
-description: "Coordinate Git delivery, parallel work and Monitor Mode. Manage task resources and requested Cache/temp-* cleanup across projects or the whole computer."
+description: "Use for Git commits, pulls, pushes, branch merges, rebases and pull request integration. Keep delivery linear. Also coordinate parallel work, Monitor Mode, task resources and requested Cache/temp-* cleanup."
 ---
 
 # Workflow
+
+For any Git delivery request, start with [branch ownership](#git-branch-ownership) and [linear updates](#linear-local-updates). A request to merge means integrate the changes with linear history. Use rebase and fast-forward by default.
 
 Before implementation or payload writes, make the [unit cleanup plan](references/project-cache-artifact-policy.md#plan-before-producing-files). Record purpose, deletion set, final destinations and any exact retained inputs with consumers and end conditions. Default to releasing all scratch. Avoid shared pools, convenience backups and speculative copies. Keep source, deliverables and native runtime or assets with their owners. Apply the [project Cache artifact policy](references/project-cache-artifact-policy.md) before writes.
 
@@ -65,6 +67,8 @@ For an opted-in [startup countdown](references/cache-cleanup.md#startup-countdow
 
 ## Git branch ownership
 
+Choose the delivery policy per repository before creating a branch or committing. Use a team workflow only when the user or applicable project guidance explicitly assigns it to this repository. In that case follow its branch, review and delivery rules. Otherwise use this Skill and the repository's declared destination. A shared computer, account, installed team Skill or incidental mention does not assign ownership. Respect explicit exclusions and local-only requests.
+
 Use a compatible Git client for every authorized operation. Command-line Git and graphical clients apply the same scope, branch, hook, verification, and delivery requirements. Switching clients for routine Git work uses the existing authorization. Honor explicit client choices and operation limits.
 
 - Start every new task branch, including a linked worktree, from the current upstream `refs/heads/master`. When the remote has no `master` and declares `main` as its primary, use `refs/heads/main`. Follow project rules for the delivery target and review process. Inspect read-only work in place.
@@ -83,6 +87,10 @@ For a bulk cleanup, establish the requested checkouts and ref locations first. A
 - **Immediate detached verification teardown**: A disposable detached verification/build worktree (`git worktree add --detach` inside `Cache/temp-*` for Unity, Xcode, or isolated test builds) must never stay behind after verification completes. Export any required deliverables or recovery receipts outside the worktree, follow [detached worktree teardown](references/task-resource-lifecycle.md#worktrees-and-disposable-checkouts) to clean tool/harness-generated dirt, run `git worktree remove` and `git worktree prune`, verify absence in `git worktree list`, and immediately close the enclosing `Cache/temp-*` run via `task_cache_cleanup.py checkpoint --phase delivery --apply`. Before reporting completion of any task that created or used a branch or worktree, read back `git worktree list` and `git branch` to confirm zero task-owned leftover worktrees or merged branches remain (or report the exact active blocker/user hold).
 
 ## Linear local updates
+
+For an authorized branch integration, fetch the destination and pin both tips. Fast-forward when possible. Otherwise replay the selected task commits onto the fetched destination using the rebase command below and fast-forward the destination. Preserve a published source tip by replaying a local copy. For an authorized PR merge use the host's rebase-and-merge method. Never fall back to a merge commit. Opening a PR does not authorize landing it.
+
+Before an ordinary push, run [check_linear_history.py](scripts/check_linear_history.py) with `--repo ROOT --base FETCHED_DESTINATION_SHA --tip CANDIDATE_SHA`. Use full commit hashes. It requires the base to be an ancestor and checks the entire new range for merges, including those below a regular commit. Reconcile a failed check before retrying. After a push, fetch and verify the exact remote ref against the checked tip. For a host rebase, check the actual landed range and verify the delivered changes.
 
 Require linear incoming and outgoing commit ranges under the shared default, including other contributors' commits. Capture the accepted primary tip before fetching and run `git rev-list --min-parents=2 <accepted-tip>..<fetched-tip>` before integration. A fast-forward can import an existing merge. Before delivery, check `git rev-list --min-parents=2 <fetched-tip>..<candidate-tip>` against the freshly verified upstream. Require empty results and preserve the accepted base. If either range contains a merge, preserve both histories and reconcile the substantive commits and merge-only changes into a linear candidate. Apply the published-history repair below when the incoming commits are already shared.
 

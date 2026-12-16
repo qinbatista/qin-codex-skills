@@ -1,4 +1,4 @@
 interface:
   display_name: "Workflow"
-  short_description: "Coordinate Git, parallel work and resource cleanup"
-  default_prompt: "Use $workflow-skill to coordinate these branches, verify delivery and clean up task-owned resources."
+  short_description: "Rebase Git changes, verify delivery and clean up tasks"
+  default_prompt: "Use $workflow-skill to check the repository Git policy, integrate changes with linear history and verify the remote commit."

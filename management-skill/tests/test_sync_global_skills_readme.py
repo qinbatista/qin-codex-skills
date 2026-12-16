@@ -474,6 +474,11 @@ with publisher.temporary_workspace("check-") as directory:
             self.assertIsNotNone(link, row)
             entries.append((guide.parent / link.group(1)).resolve(strict=True))
         self.assertCountEqual(entries, [SKILLS_DIR / name / "SKILL.md" for name in sync_global_skills.PRIMARY_SKILL_ORDER])
+        git_route = next(line for line in guide.read_text(encoding="utf-8").splitlines() if "[Workflow](" in line)
+        for action in ("commit", "push", "merge", "rebase"):
+            self.assertIn(action, git_route.lower())
+        for entry in ("task-analyze-skill/SKILL.md", "task-analyze-skill/assets/global-agents-entry-rule.md"):
+            self.assertIn("workflow-skill/SKILL.md#linear-local-updates", (SKILLS_DIR / entry).read_text(encoding="utf-8"))
 
     def test_legacy_readme_is_compact_and_uses_english_guidance(self):
         readme = sync_global_skills.build_readme(self.primary_skill_paths(), language="zh")
@@ -1589,7 +1594,11 @@ with publisher.temporary_workspace("check-") as directory:
         sync_global_skills.run_command(["git", "switch", "delivery-local"], cwd=source_dir)
         self.advance_local_publication_commit(source_dir, "other.md", "other\n")
         sync_global_skills.run_command(["git", "merge", "--no-ff", "--no-edit", "fixture-feature"], cwd=source_dir)
-        head = sync_global_skills.repository_head(source_dir)
+        merge = sync_global_skills.repository_head(source_dir)
+        head = self.advance_local_publication_commit(source_dir, "later.md", "ordinary commit after merge\n")
+        with self.assertRaisesRegex(RuntimeError, merge):
+            sync_global_skills.check_linear_history(source_dir, base, head)
+        sync_global_skills.check_linear_history(source_dir, merge, head)
         (source_dir / "untracked.txt").write_text("preserve\n", encoding="utf-8")
         state = sync_global_skills.dirty_source_signature(source_dir)
         with self.assertRaisesRegex(RuntimeError, "local merge commits require semantic reconciliation"):
@@ -1604,6 +1613,28 @@ with publisher.temporary_workspace("check-") as directory:
         sync_global_skills.run_command(["git", "add", "--", name], cwd=source_dir)
         sync_global_skills.run_command(["git", "commit", "-m", "Local fixture advance"], cwd=source_dir)
         return sync_global_skills.repository_head(source_dir)
+
+    def test_rebase_preserves_other_local_branches_and_requires_the_destination(self):
+        source_dir, remote_dir = self.publication_repository()
+        git = sync_global_skills.run_command
+        first = self.advance_local_publication_commit(source_dir, "first.md", "first\n")
+        git(["git", "branch", "keep-this-tip", first], cwd=source_dir)
+        second = self.advance_local_publication_commit(source_dir, "second.md", "second\n")
+        git(["git", "config", "rebase.updateRefs", "true"], cwd=source_dir)
+        git(["git", "config", "rebase.rebaseMerges", "true"], cwd=source_dir)
+        target = self.advance_publication_remote(remote_dir, "remote.md", "upstream\n")
+        git(["git", "fetch", "publication"], cwd=source_dir)
+        with self.assertRaisesRegex(RuntimeError, "does not contain destination"):
+            sync_global_skills.check_linear_history(source_dir, target, second)
+
+        upstream = sync_global_skills.publication_upstream(source_dir)
+        self.assertTrue(sync_global_skills.integrate_publication_upstream(source_dir, upstream))
+        self.assertEqual(git(["git", "rev-parse", "keep-this-tip"], cwd=source_dir).stdout.strip(), first)
+        self.assertEqual(git(["git", "rev-parse", "HEAD~2"], cwd=source_dir).stdout.strip(), target)
+        head = sync_global_skills.repository_head(source_dir)
+        sync_global_skills.check_linear_history(source_dir, target, head)
+        for name, text in (("first", "first"), ("second", "second"), ("remote", "upstream")):
+            self.assertEqual((source_dir / f"{name}.md").read_text(encoding="utf-8"), text + "\n")
 
     def test_publication_does_not_rebase_commits_published_to_another_remote_ref(self):
         source_dir, remote_dir = self.publication_repository()
