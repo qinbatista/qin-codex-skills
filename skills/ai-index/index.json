@@ -375,6 +375,13 @@
       ],
       "code_targets": [
         {
+          "id": "skill-command-paths",
+          "file": "optimization-skill/scripts/skill_optimizer.py",
+          "symbol": "extract_command_paths",
+          "anchor": "def extract_command_paths(text: str, skill_dir: Path, repo_root: Path) -> tuple[list[Path], list[str]]:",
+          "summary": "Resolve command examples against the owning Skill, including quoted paths and both slash styles."
+        },
+        {
           "id": "validate-script-cache",
           "file": "optimization-skill/scripts/skill_optimizer.py",
           "symbol": "validate_script",

@@ -11,7 +11,7 @@ Keep benchmarks, fixtures, reports and tool caches in their isolated owner from 
 
 ## Scope
 
-Optimize only the requested code, prompt, Skill or process. Briefly state the intended improvement and steps before detailed execution. Recall scoped [project memory](../project-memory-skill/SKILL.md) when available and prefer current evidence. Store preferences globally only when the user makes them global.
+Identify the requested gain, baseline and behavior to preserve. Use current evidence and scoped [project memory](../project-memory-skill/SKILL.md). Store only explicitly global preferences globally.
 
 ## Run repeatable work locally
 
@@ -26,16 +26,15 @@ Document the command, inputs, output and failure signal. Run it here with a repr
 3. Verify here with identical inputs and the smallest real comparison or readback. Use independent review when useful for complex or high-risk changes. Whole-project startup or builds require a request.
 4. Report verified results, measured gains and limits. Use [Project Memory's inline closeout](../project-memory-skill/SKILL.md#inline-guidance-memory-and-resource-closure) and [Workflow's resource audit](../workflow-skill/references/ending-resource-audit.md) for memory and resources. Finish testing, repair and measurement in the active task.
 
-For Skill reviews, `scripts/skill_optimizer.py` optionally lists Skills with `scan <skills-root>`, flags reference or repetition issues and local tool candidates with `audit <skill-path>`, and checks references and scripts with `verify <skill-path>`. Python syntax checks run in memory. macOS AppleScript compilation fails unless `TMPDIR`, `TEMP` or `TMP` points inside the current project's `Cache/temp-*` run.
+Use `scripts/skill_optimizer.py scan <skills-root>` to list direct entries. Run `audit <skill-path>` for review hints and `verify <skill-path>` for links and script checks. The `<skill>/` prefix names the entry directory. Verify Python in memory and bind AppleScript compiler scratch to the current project's `Cache/temp-*`.
 
 ## Audit and ablate agent-facing text
 
-When asked to audit, shrink, or prove the value of `AGENTS.md`, Skills, `.cursor/rules`, or architecture/spec docs, follow [agent-text audit and blinded ablation](references/agent-text-ablation.md) with `scripts/agent_text_eval.py`:
+For Skills, `AGENTS.md` and other agent guidance, follow the [audit and blinded ablation protocol](references/agent-text-ablation.md).
 
-1. Run `agent_text_eval.py inventory <repo-root>` to measure exact byte sizes, broken links, and duplicate rules, then classify every claim as restating code/types (delete), mechanically enforceable (convert to types, lints, CI, or tests first, then delete prose), or irreducible judgment call (candidate to keep only if concise).
-2. Enforce first and delete dead or now-enforced prose before running any ablation.
-3. For remaining non-trivial instructions or Skills (with external-cost authorization for live LLM runs), pre-register a prune rule, prepare clean isolated commits (`prepare-conditions`) differing only in agent-facing text (full vs domain-only vs minimal root), run at least 3 isolated replicates per condition with global config/Skills disabled, audit transcripts for unopened docs and leaks (`audit-transcript`), blind diffs and artifacts (`blind`), and grade with automated probes plus a separate judge model.
-4. Score with `scorecard`, report never-opened docs and where text helped or hurt, delete text failing the pre-registered prune rule within authorized scope, and convert recurring failure modes into tests or lints rather than new prose.
+1. Run `scripts/agent_text_eval.py inventory <repo-root>`. Compare source, package and active entry. Check each trigger, its nearest competing request and the result a consumer can observe.
+2. Try one broad instruction at a time on the same tasks and settings. Remove duplication and code restatements. Replace a mechanical rule only after its check rejects a violation. Preserve project conventions, permission boundaries and required output formats.
+3. For empirical pruning with authorized model costs, pre-register the rule, run three or more isolated trials per condition, audit transcripts, blind results and score with independent judgment. Report untested behavior separately. A smaller file alone proves only a size change.
 
 ## Verification and measurement
 
@@ -51,4 +50,4 @@ Compare outputs and the relevant behavior, including order, side effects, errors
 
 ## Guardrails
 
-Preserve behavior unless the user changes the goal or authorizes enforce-first replacement and pre-registered ablation pruning; replacing prose with an equivalent verified check preserves behavior. Leave incidental optimization ideas outside the current task's scope. Publish only when authorized.
+Preserve untested judgment calls and unrelated behavior. Publish only when authorized.

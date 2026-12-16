@@ -54,6 +54,21 @@ class SkillOptimizerPlatformTests(unittest.TestCase):
                     self.assertEqual([path.resolve() for path in paths], resolved)
                     self.assertEqual([], errors)
 
+    def test_skill_placeholder_uses_the_entry_directory_even_with_a_repository_decoy(self):
+        with tempfile.TemporaryDirectory(dir=self.cache) as directory:
+            root = Path(directory)
+            skill = root / "sample-skill"
+            runner = skill / "scripts" / "review project.py"
+            runner.parent.mkdir(parents=True)
+            runner.write_text("pass\n", encoding="utf-8")
+            (root / "missing.py").write_text("pass\n", encoding="utf-8")
+            text = 'python3 -B "<skill>/scripts/review project.py" and python3 <skill>/missing.py'
+            for command in (text, text.replace("/", "\\")):
+                with self.subTest(command=command):
+                    paths, errors = OPTIMIZER.extract_command_paths(command, skill, root)
+                    self.assertEqual([runner.resolve(), (skill / "missing.py").resolve()], paths)
+                    self.assertEqual(["Missing command path: " + command.split()[-1]], errors)
+
     def test_command_paths_preserve_explicit_relative_and_absolute_paths(self):
         with tempfile.TemporaryDirectory(prefix="command paths-", dir=self.cache) as temporary_directory:
             repo_root = Path(temporary_directory)

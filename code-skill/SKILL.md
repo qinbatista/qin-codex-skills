@@ -17,7 +17,7 @@ Launch disposable commands from Workflow's [registered CLI working directory](..
 
 Apply these writing and structure rules to every local code change in any language, including tests, scripts and temporary code. Follow the domain Skill for its APIs and implementation. Running an unchanged command or an exact read-only lookup skips the code-design workflow.
 
-Briefly explain the intended result, acceptance criteria and implementation steps before detailed execution. Apply [Task Analyze's action completion rule](../task-analyze-skill/SKILL.md#complete-action-requests) through failure recovery.
+Use [Task Analyze](../task-analyze-skill/SKILL.md#complete-action-requests) for the opening brief and failure recovery. Identify the caller and the observable change that would resolve its request.
 
 ## Workflow
 

@@ -33,11 +33,11 @@ For any browser-based test, prefer the Codex or ChatGPT built-in browser surface
 
 ## Keep work moving
 
-Start ready independent work through concurrent tools or authorized subagents. For [parallel assignments](references/work-handoffs.md#define-one-assignment), separate writable paths and give integration to one owner. Two modules that regenerate the same manifest share a writer. Serialize prerequisites, shared mutations and authorization. Prepare downstream work during waits and [check the combined result](references/work-handoffs.md#check-the-combined-result) before releasing active inputs.
+Start ready independent work through concurrent tools or authorized subagents. For [parallel assignments](references/work-handoffs.md#define-one-assignment), separate writable paths, agree on a shared acceptance check and give integration to one owner. Two modules that regenerate the same manifest share a writer. Serialize prerequisites, shared mutations and authorization. Prepare downstream work during waits and [check the combined result](references/work-handoffs.md#check-the-combined-result) before releasing active inputs.
 
 Prefer completion events. Use bounded checks with backoff while independent work proceeds. If a check budget expires or a client stays stale, record the job, latest authoritative state and next recovery action. Continue through service status, a supported wait or another viable recovery path. After a timeout, look up the original request by its job ID, commit or output identity. Resume an accepted job. Retry a write only after confirming it did not land or establishing that the same request can be replayed safely. Apply Task Analyze's blocker rule once no useful authorized action remains.
 
-An authoritative receipt proves submission. When submission is the endpoint, use at most one immediate and one bounded final readback. For backend completion, follow the job to its authoritative final state and verify its output. Gate dependents on their actual acceptance, byte verification and authorization requirements. Release a status tab once another verified route can supply any remaining readback.
+An authoritative receipt proves submission. If submission is the goal, allow one immediate and one bounded final readback. For backend completion, follow the job to its authoritative final state and verify its output. Start dependent work when its own evidence and authorization requirements are met. Release status tabs once another verified route supplies the result.
 
 ## Monitor Mode
 

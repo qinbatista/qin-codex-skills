@@ -9,7 +9,7 @@ Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update
 
 Before writing support or probes, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Keep scratch in the owning project Cache from its first write and durable memory in Obsidian.
 
-Record durable project architecture, ownership, contracts, decisions, preferences, problems, user corrections and attempted solutions in one store. At completion, failure or pause, capture the verified state and date, actual results and evidence, open issues and next steps. Use existing reason, result, decisions, verification and risks fields. Keep claims at the scope verified. Follow [project knowledge](references/project-knowledge.md) for recall, entries and consolidation.
+Keep durable architecture, contracts, decisions, user corrections and unresolved issues with their project. On completion, failure or pause, record the verified state, date, reason, evidence and remaining risk once. Follow [project knowledge](references/project-knowledge.md) for recall and consolidation.
 
 Write and review all new or revised durable prose in English, including entries, synthesis and event summaries. Preserve exact evidence and event history.
 
@@ -49,7 +49,7 @@ Before the final response, use `scripts/ending_memory.py` with the verified vaul
 
 Consolidate touched scopes while preserving history and unrelated knowledge. Check due and [AI-index triggered synthesis](references/project-knowledge.md#ai-index-triggered-synthesis). Report the exact reason for pending writes, readbacks or synthesis. Continue independent cleanup.
 
-Run [Workflow's leftover check](../workflow-skill/references/ending-resource-audit.md#check-and-reclaim-task-leftovers) at closeout. Apply [the cleanup plan](../workflow-skill/references/project-cache-artifact-policy.md#plan-before-producing-files) after each verified and reported result. Hand off deliverables to their owners and release disposables. Retain exact necessary active/recovery inputs or explicit user holds with consumers and end conditions.
+Use [Workflow's leftover check](../workflow-skill/references/ending-resource-audit.md#check-and-reclaim-task-leftovers) and [cleanup plan](../workflow-skill/references/project-cache-artifact-policy.md#plan-before-producing-files) after verified handoff. Retain only named active or recovery inputs and explicit holds with a consumer and end condition.
 
 ### Ending conversation cleanup
 

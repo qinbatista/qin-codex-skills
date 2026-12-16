@@ -15,7 +15,7 @@ On every task, recall exact prompt/module/file/symbol context from [project memo
 
 ## Design
 
-Specify the objective, inputs and their roles, requirements and output contract. Add success/failure criteria and verification when useful. Define relevant placeholders, units, enums, missing-value behavior and reference authority.
+Describe the objective, audience, inputs and their roles, hard constraints and output contract. Define success/failure criteria the consumer can observe. Specify units, placeholders, missing-value behavior and source authority where they affect the answer.
 
 Require the exact requested fields, values and format, such as `{"color":"blue"}` for color-only JSON. Add prose or metadata only when the contract requires it. Preserve distinct facts and evidence. Check the consumer before removing fields.
 
@@ -25,7 +25,7 @@ Keep one authoritative rule per behavior, resolve contradictions and remove repe
 
 Separate stable policy from run data. State reasonable assumptions and ask only for material decisions. Correct unambiguous spelling under [correct task names](../task-analyze-skill/SKILL.md#correct-task-names). Preserve quoted user prose, user data, external names and persisted/public contracts.
 
-Follow [Management's authoring rules](../management-skill/SKILL.md#authoring-rules) for English instructions, deterministic tooling and simplification. Before adding or retaining repo or agent instruction prose, delete restatements of code/types, move mechanically enforceable constraints into types, linters, validators, or tests first, and turn recurring failure modes into executable checks rather than new prose; use [agent-text ablation](../optimization-skill/references/agent-text-ablation.md) when pruning remaining instruction sets empirically.
+Follow [Management's authoring rules](../management-skill/SKILL.md#authoring-rules) for English prose and executable checks. Test broad style or tool instructions one at a time against the same inputs. Keep requirements tied to the consumer, such as a parsed schema or existing design tokens. Use [agent-text ablation](../optimization-skill/references/agent-text-ablation.md) for empirical pruning.
 
 ## Workflow
 

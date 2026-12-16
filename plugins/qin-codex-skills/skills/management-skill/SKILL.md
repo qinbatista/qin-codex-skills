@@ -9,7 +9,7 @@ Grouped installs run `python3 -IB "scripts/skill_pack_update.py" use` here first
 
 Before writing, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Keep scratch in the owning Cache from its first write, and source, installations and recovery backups with their owners. Check exact paths and the Git index before committing.
 
-Briefly explain the intended steps. Resolve the vault through Project Memory and use only relevant, exact-project records when available.
+Identify the entry the consumer loads, its editable source and the requested delivery boundary. Resolve the vault through Project Memory and recall only relevant project records.
 
 ## Maintain
 
@@ -31,7 +31,7 @@ For the current editable project, read `cache/README.md` and optional `owners.js
 
 Write every new or revised passage in English, including project documentation, Skills, `AGENTS.md`, AI-index prose and metadata, and [durable memory](../project-memory-skill/SKILL.md). This applies in any team, source, template or conversation language. Review before saving or delivering. Preserve exact identifiers, paths, commands and quotations where fidelity requires them.
 
-Keep only concise irreducible judgment calls, essential routing, and acceptance in prose. Delete claims that restate code, schemas, or types. Move mechanically enforceable rules into types, linters, validators, CI checks, or tests first, verify the check catches violations, and then delete the superseded prose; replacing prose with a verified executable check preserves required behavior. Reuse existing capabilities, merge duplicates, retire obsolete instructions, and put conditional detail in linked references. For empirical context-window pruning of remaining instructions or Skills, use [Optimization's blinded ablation workflow](../optimization-skill/references/agent-text-ablation.md). Check that shortening preserves routing, required behavior, evidence, permissions and failure handling.
+Keep essential routing, judgment and acceptance in the entry. Link conditional procedures to one owner. Remove code restatements and duplicates. Replace a mechanical rule with a type, lint or test after seeing it reject a violation. Compare one general instruction at a time on matched tasks, preserving required formats, permissions, evidence and failure handling. Use [blinded ablation](../optimization-skill/references/agent-text-ablation.md) for empirical pruning.
 
 Use existing local tools for deterministic transformations, validation, file handling and repeated operations. Describe invocation, inputs, outputs and failures in the Skill. Keep mechanics with their code owner and add helpers only for demonstrated reuse. Pass run inputs, adapters and changing state as data from the [project Cache task directory](../workflow-skill/references/project-cache-artifact-policy.md). Store durable knowledge in project memory and keep source, configuration and deliverables with their owners.
 

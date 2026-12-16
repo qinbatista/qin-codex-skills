@@ -19,7 +19,7 @@ Distinguish a question, a review and a requested change. “Is this feasible?”
 
 State the concrete final result, what will prove it, and any required delivery before detailed execution. Say whether it is feasible given the known prerequisites. Include steps, qualitative difficulty, known models and real dependencies. Use one sentence for simple tasks. Name each parallel branch and where it joins. Say "inherited" or "model ID not exposed" when appropriate.
 
-For repeatable tests, diagnostics or multi-step work with stable inputs and checkable results, plan a local command and acceptance check using [Optimization's local execution guidance](../optimization-skill/SKILL.md#run-repeatable-work-locally).
+For repeatable work, choose a [local check](../optimization-skill/SKILL.md#run-repeatable-work-locally) with fixed inputs and an observable pass condition. For open-ended work, use the requested quality criteria and any stated time or cost limit.
 
 An action request authorizes its necessary in-scope steps. Carry out every technically viable step within that authority. Use evidence and reasonable reversible assumptions to resolve routine choices without asking. Ask only for indispensable input, a decision only the user can make, or required authorization. When a follow-up narrows scope, remove excluded targets from pending reads, edits and delivery. Keep the original goal for the rest. Ask for the exact dependency once and continue independent work while waiting.
 
