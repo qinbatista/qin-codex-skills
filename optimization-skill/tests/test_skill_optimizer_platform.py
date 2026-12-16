@@ -63,11 +63,13 @@ class SkillOptimizerPlatformTests(unittest.TestCase):
             runner.write_text("pass\n", encoding="utf-8")
             (root / "missing.py").write_text("pass\n", encoding="utf-8")
             text = 'python3 -B "<skill>/scripts/review project.py" and python3 <skill>/missing.py'
-            for command in (text, text.replace("/", "\\")):
-                with self.subTest(command=command):
-                    paths, errors = OPTIMIZER.extract_command_paths(command, skill, root)
-                    self.assertEqual([runner.resolve(), (skill / "missing.py").resolve()], paths)
-                    self.assertEqual(["Missing command path: " + command.split()[-1]], errors)
+            for prefix in ("<skill>", "$SKILL_DIR", "${SKILL_DIR}"):
+                example = text.replace("<skill>", prefix)
+                for command in (example, example.replace("/", "\\")):
+                    with self.subTest(command=command):
+                        paths, errors = OPTIMIZER.extract_command_paths(command, skill, root)
+                        self.assertEqual([runner.resolve(), (skill / "missing.py").resolve()], paths)
+                        self.assertEqual(["Missing command path: " + command.split()[-1]], errors)
 
     def test_command_paths_preserve_explicit_relative_and_absolute_paths(self):
         with tempfile.TemporaryDirectory(prefix="command paths-", dir=self.cache) as temporary_directory:
