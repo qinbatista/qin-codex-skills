@@ -510,7 +510,14 @@
           "file": "management-skill/scripts/install_skill_pack.py",
           "symbol": "apply_pack",
           "anchor": "def apply_pack(root, pack, files, scratch=None):",
-          "summary": "Replace or remove a single owned user Skill group."
+          "summary": "Replace or remove a single owned user Skill group while preserving the live Cache directory."
+        },
+        {
+          "id": "preserve-pack-cache",
+          "file": "management-skill/scripts/install_skill_pack.py",
+          "symbol": "replace_around_cache",
+          "anchor": "def replace_around_cache(destination, incoming, previous):",
+          "summary": "Swap packaged entries with rollback while leaving the runtime Cache at its original path."
         },
         {
           "id": "installer-lock-observation",

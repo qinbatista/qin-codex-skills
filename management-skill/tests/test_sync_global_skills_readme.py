@@ -534,6 +534,71 @@ with publisher.temporary_workspace("check-") as directory:
             install_skill_pack.apply_pack(root, pack, None, scratch)
             self.assertEqual(list(root.iterdir()), [unrelated])
 
+    def test_grouped_install_keeps_live_cache_through_update_uninstall_and_reinstall(self):
+        pack = "qin-unity-skills"
+        files = {
+            PurePosixPath("plugin.json"): (json.dumps({"name": pack}).encode(), 0),
+            PurePosixPath("unity-assets-skill/SKILL.md"): (b"first", 0),
+        }
+        with tempfile.TemporaryDirectory() as temp_dir:
+            scratch = Path(temp_dir)
+            root = scratch / ".agents" / "skills"
+            destination = root / pack
+            checkout = destination / "Cache" / "remote-qin-artstation-skill"
+            (checkout / ".git").mkdir(parents=True)
+            (checkout / ".git" / "HEAD").write_bytes(b"ref: refs/heads/main")
+            work = checkout / "station.py"
+            work.write_bytes(b"uncommitted")
+            db = checkout / "Cache" / "remote-library" / "library.sqlite3"
+            db.parent.mkdir(parents=True)
+            db.write_bytes(b"catalog")
+            identity = checkout.stat().st_ino
+            with db.open("rb") as live:
+                install_skill_pack.apply_pack(root, pack, files, scratch)
+                obsolete = destination / "old-skill"
+                obsolete.mkdir()
+                files[PurePosixPath("unity-assets-skill/SKILL.md")] = (b"updated", 0)
+                install_skill_pack.apply_pack(root, pack, files, scratch)
+                self.assertFalse(obsolete.exists())
+                self.assertEqual((destination / "unity-assets-skill/SKILL.md").read_bytes(), b"updated")
+                install_skill_pack.apply_pack(root, pack, None, scratch)
+                self.assertEqual(list(destination.iterdir()), [destination / "Cache"])
+                install_skill_pack.apply_pack(root, pack, files, scratch)
+                self.assertEqual(live.read(), db.read_bytes())
+            self.assertEqual(checkout.stat().st_ino, identity)
+            self.assertEqual((checkout / ".git" / "HEAD").read_bytes(), b"ref: refs/heads/main")
+            self.assertEqual(work.read_bytes(), b"uncommitted")
+
+    def test_grouped_install_rolls_back_failed_replacement_around_cache(self):
+        pack = "qin-unity-skills"
+        files = {PurePosixPath("plugin.json"): (json.dumps({"name": pack}).encode(), 0),
+                 PurePosixPath("unity-assets-skill/SKILL.md"): (b"new", 0)}
+        with tempfile.TemporaryDirectory() as temp_dir:
+            scratch = Path(temp_dir)
+            root = scratch / ".agents" / "skills"
+            destination = root / pack
+            cache = destination / "Cache"
+            cache.mkdir(parents=True)
+            local = destination / "local"
+            local.write_bytes(b"private")
+            with self.assertRaises(ValueError):
+                install_skill_pack.apply_pack(root, pack, files, scratch)
+            self.assertEqual(local.read_bytes(), b"private")
+            (destination / "plugin.json").write_bytes(files[PurePosixPath("plugin.json")][0])
+            original_rename = Path.rename
+
+            def interrupt_install(entry, target):
+                if entry.parent.name == "incoming" and target.name == "unity-assets-skill":
+                    raise OSError("injected failure")
+                return original_rename(entry, target)
+
+            with mock.patch.object(Path, "rename", interrupt_install), self.assertRaisesRegex(OSError, "injected"):
+                install_skill_pack.apply_pack(root, pack, files, scratch)
+            self.assertEqual(local.read_bytes(), b"private")
+            self.assertTrue(cache.is_dir())
+            self.assertTrue((destination / "plugin.json").is_file())
+            self.assertEqual(list(scratch.iterdir()), [root.parent])
+
     def test_plugin_publishes_and_installs_from_master_without_tags(self):
         if not (SKILLS_DIR / ".github/workflows/publish-plugin.yml").is_file():
             self.skipTest("The GitHub Action ships with the source checkout")

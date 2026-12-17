@@ -95,10 +95,37 @@ def require_group(destination, pack):
             raise ValueError(f"Expected a regular package directory: {destination}")
     except FileNotFoundError:
         return False
+    cache = destination / "Cache"
+    if cache.exists() or cache.is_symlink():
+        if not real_directory(cache):
+            raise ValueError(f"Expected a regular Cache directory: {cache}")
+        # A plugin can populate its runtime Cache before the first grouped install.
+        if list(destination.iterdir()) == [cache]:
+            return True
     manifest = destination / "plugin.json"
     if not manifest.is_file() or manifest.is_symlink() or not matches_manifest(manifest.read_bytes(), pack):
         raise ValueError(f"This directory does not belong to {pack}: {destination}")
     return True
+
+
+def replace_around_cache(destination, incoming, previous):
+    """Leave the live Cache tree in place, including nested repositories and open databases."""
+    previous.mkdir()
+    moves = []
+    try:
+        for source, target in ((destination, previous), (incoming, destination)):
+            if not source.exists():
+                continue
+            for entry in list(source.iterdir()):
+                if entry.name.casefold() == "cache":
+                    continue
+                moved = entry.rename(target / entry.name)
+                moves.append((moved, entry))
+    except BaseException:
+        for moved, original in reversed(moves):
+            moved.rename(original)
+        previous.rmdir()
+        raise
 
 
 def apply_pack(root, pack, files, scratch=None):
@@ -130,7 +157,8 @@ def apply_pack(root, pack, files, scratch=None):
 
     try:
         installed = require_group(destination, pack)
-        if files is None:
+        keep_cache = installed and (destination / "Cache").is_dir()
+        if files is None and not keep_cache:
             if installed:
                 shutil.rmtree(destination)
             return destination
@@ -142,17 +170,25 @@ def apply_pack(root, pack, files, scratch=None):
         incoming = stage / "incoming"
         previous = stage / "previous"
         try:
-            for relative, (contents, mode) in files.items():
+            for relative, (contents, mode) in (files or {}).items():
                 target = incoming.joinpath(*relative.parts)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(contents)
                 target.chmod(0o755 if mode & 0o111 else 0o644)
-            if installed:
-                destination.rename(previous)
-            incoming.rename(destination)
-        finally:
-            if previous.exists() and not destination.exists():
+            if keep_cache:
+                replace_around_cache(destination, incoming, previous)
+            else:
+                if installed:
+                    destination.rename(previous)
+                incoming.rename(destination)
+        except BaseException:
+            if previous.exists():
+                if keep_cache:
+                    raise RuntimeError(f"Package rollback needs recovery at {previous}")
                 previous.rename(destination)
+            shutil.rmtree(stage)
+            raise
+        else:
             shutil.rmtree(stage)
         return destination
     finally:
