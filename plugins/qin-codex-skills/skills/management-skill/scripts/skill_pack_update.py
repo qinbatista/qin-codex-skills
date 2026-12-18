@@ -1,0 +1,240 @@
+"""Check the grouped Qin Codex installation once per local day."""
+
+import argparse
+import hashlib
+import http.client
+import json
+import os
+import re
+import sqlite3
+import sys
+import tempfile
+import urllib.request
+import zipfile
+from contextlib import closing
+from datetime import date
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPTS))
+import install_skill_pack as installer
+
+
+PACK = "qin-codex-skills"
+GROUP = Path.home().resolve() / ".agents" / "skills" / PACK
+SCRIPT = "management-skill/scripts/skill_pack_update.py"
+TREE = f"https://api.github.com/repos/qinbatista/{PACK}/git/trees/master?recursive=1"
+SKILLS = ("task-analyze-skill", "workflow-skill", "code-skill", "prompt-skill",
+          "verify-skill", "optimization-skill", "project-memory-skill", "management-skill")
+ERRORS = (OSError, ValueError, KeyError, TypeError, RuntimeError, sqlite3.Error,
+          http.client.HTTPException, zipfile.BadZipFile)
+
+
+def git_blob(data):
+    return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
+
+
+def inventory(group):
+    """Compare packaged bytes only. Never traverse runtime Cache or follow links."""
+    files = {}
+    folders = [group]
+    while folders:
+        for path in folders.pop().iterdir():
+            if path.is_symlink():
+                raise ValueError(f"Linked package entry needs review: {path}")
+            if path == group / "Cache" or path.name in ("__pycache__", ".DS_Store"):
+                continue
+            if path.is_file():
+                files[path.relative_to(group).as_posix()] = git_blob(path.read_bytes())
+            elif installer.real_directory(path):
+                folders.append(path)
+            else:
+                raise ValueError(f"Unexpected package entry: {path}")
+    return files
+
+
+def parse_tree(data):
+    tree = json.loads(data)
+    if not isinstance(tree, dict) or tree.get("truncated") is not False:
+        raise ValueError("Incomplete release tree")
+    files = {}
+    prefix = f"plugins/{PACK}/"
+    for entry in tree["tree"]:
+        path = entry["path"]
+        if entry["type"] != "blob" or not path.startswith(prefix):
+            continue
+        relative = path[len(prefix):]
+        if relative.startswith("skills/"):
+            relative = relative[len("skills/"):]
+        elif relative != "plugin.json":
+            continue
+        if relative in files or not re.fullmatch("[0-9a-f]{40}", entry["sha"]):
+            raise ValueError("Invalid release entry")
+        files[relative] = entry["sha"]
+    required = {"plugin.json", SCRIPT, "management-skill/scripts/install_skill_pack.py",
+                "code-skill/scripts/hidden_process.py", *(name + "/SKILL.md" for name in SKILLS)}
+    if not required.issubset(files):
+        raise ValueError("Missing required Qin Codex files")
+    return files
+
+
+def published_files():
+    with urllib.request.urlopen(TREE, timeout=15) as response:
+        return parse_tree(response.read(4 * 1024 * 1024))
+
+
+def fingerprint(files):
+    return hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
+
+
+def update_group(group, baseline):
+    expected = published_files()
+    current = inventory(group)
+    if current == expected:
+        return "current", fingerprint(current)
+    if fingerprint(current) != baseline:
+        raise ValueError("Local files differ from the last verified installation. Review them before updating.")
+    package = installer.package_files(installer.fetch_pack(PACK), PACK)
+    downloaded = {path.as_posix(): git_blob(entry[0]) for path, entry in package.items()}
+    if downloaded != expected:
+        raise ValueError("The downloaded archive differs from the checked release")
+
+    def check_original(destination):
+        if inventory(destination) != current:
+            raise ValueError("Installed files changed during the update")
+
+    installer.apply_pack(group.parent, PACK, package, before_replace=check_original)
+    if inventory(group) != expected:
+        raise ValueError("Installed files do not match the checked release")
+    return "updated", fingerprint(expected)
+
+
+def state_path(group):
+    directory = group / "Cache" / "skill-updates"
+    path = directory / "daily.sqlite3"
+    for item in (group.parent.parent, group.parent, group, group / "Cache", directory, path):
+        if item.is_symlink():
+            raise ValueError(f"Linked update path needs review: {item}")
+    return path
+
+
+def last_check(group):
+    path = state_path(group)
+    if not path.is_file():
+        return {}
+    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+        row = db.execute("SELECT day, result FROM checks WHERE id=1").fetchone()
+        return {"day": row[0], "result": row[1]} if row else {}
+
+
+def check_daily(group, today):
+    path = state_path(group)
+    if not installer.require_group(group, PACK) or not (group / "plugin.json").is_file():
+        return "absent"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    day = today.isoformat()
+    with closing(sqlite3.connect(path, timeout=3)) as db:
+        # Claim the day before network access so concurrent starts share one attempt.
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("CREATE TABLE IF NOT EXISTS checks (id INTEGER PRIMARY KEY, day TEXT, result TEXT, baseline TEXT)")
+            db.execute("INSERT OR IGNORE INTO checks (id) VALUES (1)")
+            previous, result, baseline = db.execute("SELECT day, result, baseline FROM checks WHERE id=1").fetchone()
+            if day == previous:
+                return result
+            db.execute("UPDATE checks SET day=?, result='started' WHERE id=1", (day,))
+        try:
+            result, baseline = update_group(group, baseline)
+        except ERRORS as error:
+            with db:
+                db.execute("UPDATE checks SET result=? WHERE day=?", (f"failed: {error}", day))
+            raise
+        with db:
+            db.execute("UPDATE checks SET result=?, baseline=? WHERE day=?", (result, baseline, day))
+        return result
+
+
+def session_start(event, group):
+    if not isinstance(event, dict) or event.get("hook_event_name") != "SessionStart":
+        return
+    if event.get("source") in ("startup", "resume"):
+        return check_daily(group, date.today())
+
+
+def grouped_hook():
+    # An uninstalled group must stay absent even if the registration was left behind.
+    launch = (f"import pathlib,runpy; p=pathlib.Path.home()/'.agents/skills/{PACK}/{SCRIPT}'; "
+              "p.is_file() and runpy.run_path(str(p), run_name='__main__')")
+    return {
+        "matcher": "startup|resume",
+        "hooks": [{
+            "type": "command",
+            "command": f'python3 -IB -c "{launch}" session',
+            "commandWindows": f'py -3 -IB -c "{launch}" session',
+            "async": True,
+            "timeout": 120,
+        }],
+    }
+
+
+def configure(home, action, group):
+    path = home / "hooks.json"
+    if path.is_symlink():
+        raise ValueError("Review the linked hooks.json before configuring updates")
+    previous = path.read_bytes() if path.exists() else None
+    config = json.loads(previous) if previous is not None else {}
+    if not isinstance(config, dict) or not isinstance(config.setdefault("hooks", {}), dict):
+        raise ValueError("Expected a Codex hooks object")
+    groups = config["hooks"].setdefault("SessionStart", [])
+    if not isinstance(groups, list):
+        raise ValueError("Expected a SessionStart array")
+    hook = grouped_hook()
+    matches = [item for item in groups if f"{PACK}/{SCRIPT}" in json.dumps(item)]
+    if matches and matches != [hook]:
+        raise ValueError("Review the existing Qin Codex update command before changing its registration")
+    if action == "status" or bool(matches) == (action == "enable"):
+        return bool(matches)
+    if action == "enable":
+        # Only a verified installation can become the baseline for unattended replacement.
+        result = check_daily(group, date.today())
+        if result not in ("current", "updated"):
+            raise ValueError(f"Verify the grouped installation before setup: {result}")
+        groups.append(hook)
+    else:
+        groups.remove(hook)
+
+    home.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=home, delete=False) as stream:
+        pending = Path(stream.name)
+        try:
+            stream.write((json.dumps(config, ensure_ascii=False, indent=2) + "\n").encode())
+            stream.close()
+            if path.is_symlink() or (path.read_bytes() if path.exists() else None) != previous:
+                raise RuntimeError("Codex hooks changed during setup")
+            pending.replace(path)
+        finally:
+            pending.unlink(missing_ok=True)
+    return hook in groups
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("check", "status", "enable", "disable", "session"))
+    args = parser.parse_args()
+    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    try:
+        if args.action == "session":
+            session_start(json.load(sys.stdin), GROUP)
+            return
+        if args.action == "check":
+            print(check_daily(GROUP, date.today()))
+            return
+        registered = configure(home, args.action, GROUP)
+        print(json.dumps({"registered": registered, "last_check": last_check(GROUP)}))
+    except ERRORS as error:
+        if args.action != "session":
+            parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

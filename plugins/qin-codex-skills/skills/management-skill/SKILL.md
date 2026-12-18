@@ -47,6 +47,8 @@ Check helpers, installers, validators and tests for superseded behavior. Update 
 
 ## Install
 
+For requested [automatic Qin Codex updates](references/skill-pack-updates.md), verify the grouped installation and register its daily session hook. Leave trust decisions to the user. Check registration, trust and the last outcome separately. Disable the matching hook before uninstalling.
+
 For a supported pack, use the current [install_skill_pack.py](scripts/install_skill_pack.py) with `install`, `update` or `uninstall` and the pack name. It reads the selected package from the repository's `master` archive and installs each Skill directly inside its group. Updates and uninstall leave the group's local `Cache/` in place, including independent Git checkouts and user data. Reinstallation reuses it. Resolve helpers relative to the loaded Skill or its siblings.
 
 Use `~/.agents/skills` for standalone user Skills. Resolve `CODEX_HOME` (default `~/.codex`) for configuration, global `AGENTS.md`, plugins and system resources. Preserve `.system`, plugin resources and unique content. Verify the destination before retiring an authorized legacy copy.

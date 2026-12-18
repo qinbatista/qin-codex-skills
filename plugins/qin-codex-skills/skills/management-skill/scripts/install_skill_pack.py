@@ -128,7 +128,7 @@ def replace_around_cache(destination, incoming, previous):
         raise
 
 
-def apply_pack(root, pack, files, scratch=None):
+def apply_pack(root, pack, files, scratch=None, *, before_replace=None):
     if pack not in PACKS:
         raise ValueError(f"Unknown Skill pack: {pack}")
     try:
@@ -175,6 +175,8 @@ def apply_pack(root, pack, files, scratch=None):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(contents)
                 target.chmod(0o755 if mode & 0o111 else 0o644)
+            if before_replace is not None:
+                before_replace(destination)
             if keep_cache:
                 replace_around_cache(destination, incoming, previous)
             else:

@@ -480,22 +480,12 @@
     },
     {
       "id": "management",
-      "summary": "Skill authoring, automatic project indexes and recoverable delivery",
+      "summary": "Skill authoring, automatic project indexes, daily grouped updates and recoverable delivery",
       "document": "skills/ai-index/modules/management.md",
       "sources": [
         "management-skill",
         "README.md",
         "README.zh.md"
-      ],
-      "dependencies": [
-        {
-          "module": "testing-release",
-          "reason": "Publication needs the clean-clone gate and exact retained test/capability map."
-        },
-        {
-          "module": "workflow",
-          "reason": "Candidate output, quiet subprocesses and Git/resource delivery obey their common owner."
-        }
       ],
       "code_targets": [
         {
@@ -509,8 +499,22 @@
           "id": "install-skill-pack-group",
           "file": "management-skill/scripts/install_skill_pack.py",
           "symbol": "apply_pack",
-          "anchor": "def apply_pack(root, pack, files, scratch=None):",
-          "summary": "Replace or remove a single owned user Skill group while preserving the live Cache directory."
+          "anchor": "def apply_pack(root, pack, files, scratch=None, *, before_replace=None):",
+          "summary": "Preserve the live Cache and check any update precondition under the install lock immediately before replacement."
+        },
+        {
+          "id": "daily-skill-pack-update",
+          "file": "management-skill/scripts/skill_pack_update.py",
+          "symbol": "check_daily",
+          "anchor": "def check_daily(group, today):",
+          "summary": "Claim one attempt per local day and keep the last verified installation fingerprint on failure."
+        },
+        {
+          "id": "daily-skill-pack-test",
+          "file": "management-skill/tests/test_skill_pack_update.py",
+          "symbol": "SkillPackUpdateTests.test_daily_update",
+          "anchor": "def test_daily_update(self):",
+          "summary": "Exercise a same-version update through the installer, preserve Cache and leave a removed pack absent."
         },
         {
           "id": "preserve-pack-cache",
@@ -787,12 +791,6 @@
       "sources": [
         ".agents/skills/testing-skill",
         ".github/workflows/ci.yml"
-      ],
-      "dependencies": [
-        {
-          "module": "management",
-          "reason": "The capability catalog, candidate assembly and release gate have one maintained publisher owner."
-        }
       ]
     }
   ]

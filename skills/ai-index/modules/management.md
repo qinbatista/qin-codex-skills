@@ -1,5 +1,9 @@
 # Management
 
+For [automatic updates](../../../management-skill/references/skill-pack-updates.md), start at `daily-skill-pack-update`. In [skill_pack_update.py](../../../management-skill/scripts/skill_pack_update.py), `configure` owns the grouped hook, `session_start` filters events and `update_group` compares the published tree, download and installed bytes. Follow `daily-skill-pack-test` for same-version replacement and its adjacent registration, concurrency and failure cases.
+
+Use [testing and release](testing-release.md) for the clean-clone gate and capability map. [Workflow](workflow.md) owns quiet child processes, candidate output, Git delivery and cleanup.
+
 The [global plugin release](plugin-release.md) owns the portable bundle and its Git Marketplace. The `fetch-skill-pack` target reads the `master` archive. The `install-skill-pack-group` target owns grouped installation. Its `replace_around_cache` path preserves live repositories and databases in the group's local `Cache/` across replacement, rollback, uninstall and reinstall. The legacy installer serves explicitly requested loose-Skill maintenance and global AGENTS changes.
 
 Start at [SKILL.md](../../../management-skill/SKILL.md). Select [project_ai_index.py](../../../management-skill/scripts/project_ai_index.py) and its [contract](../../../management-skill/references/project-ai-index.md) for automatic project guidance; [repair_user_skill_root.py](../../../management-skill/scripts/repair_user_skill_root.py) for encountered directory repair; [sync_global_skills.py](../../../management-skill/scripts/sync_global_skills.py) for installation/publication; or [global_skill_regression_gate.py](../../../management-skill/scripts/global_skill_regression_gate.py) for release acceptance.

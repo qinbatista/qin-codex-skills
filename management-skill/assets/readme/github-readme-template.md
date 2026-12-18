@@ -22,6 +22,8 @@ For manual setup, save [install_skill_pack.py](https://raw.githubusercontent.com
 
 Check `~/.agents/skills/qin-codex-skills/<skill>/SKILL.md` and select `$code-skill` in Codex. `install_skill_pack.py update qin-codex-skills` replaces the whole directory from the published package. `install_skill_pack.py uninstall qin-codex-skills` removes the pack. [Installation checks](management-skill/assets/readme/examples.md#check-an-installation-and-publish-source) · [Codex Skill discovery](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
 
+For optional [automatic updates](management-skill/references/skill-pack-updates.md), run the installed updater with `enable`, then review the Qin Codex command in `/hooks`. The first startup or resume each day checks for changed files. Use `status` to inspect the result and `disable` before uninstalling.
+
 ## What each skill does
 
 | Skill | What it does | Worked example |
