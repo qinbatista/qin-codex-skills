@@ -24,7 +24,7 @@
     },
     {
       "id": "workflow",
-      "summary": "Repository-specific Git routing, linear delivery, task coordination and project Cache ownership",
+      "summary": "Immediate scoped Git commits and pushes, linear history and remote verification, task coordination and project Cache ownership",
       "document": "skills/ai-index/modules/workflow.md",
       "sources": [
         "workflow-skill"
@@ -45,7 +45,7 @@
           "file": "workflow-skill/scripts/check_linear_history.py",
           "symbol": "check_linear_history",
           "anchor": "def check_linear_history(repo, base, tip):",
-          "summary": "Check that the destination commit is preserved and that no new commit has multiple parents."
+          "summary": "Check ancestry and reject outgoing merges before a push. The adjacent verify_remote_tip checks local HEAD and the exact branch at the push URL after delivery."
         },
         {
           "id": "cache-retention-update",
@@ -650,7 +650,7 @@
           "file": "management-skill/tests/test_sync_global_skills_readme.py",
           "symbol": "SyncGlobalSkillsReadmeTest.test_publication_rejects_an_incoming_merge_beneath_a_linear_tip",
           "anchor": "def test_publication_rejects_an_incoming_merge_beneath_a_linear_tip(self):",
-          "summary": "Reject a buried merge and preserve the original index and files. The adjacent rebase case covers destination ancestry and unrelated branch tips."
+          "summary": "Reject a buried merge and preserve the index and files. Nearby tests cover rebase scope and test_remote_verification_requires_the_exact_pushed_commit_even_on_a_clean_branch."
         },
         {
           "id": "regression-command-owner",

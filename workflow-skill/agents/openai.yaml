@@ -1,4 +1,4 @@
 interface:
   display_name: "Workflow"
-  short_description: "Rebase Git changes, verify delivery and clean up tasks"
-  default_prompt: "Use $workflow-skill to check the repository Git policy, integrate changes with linear history and verify the remote commit."
+  short_description: "Commit and push each change, then verify the remote tip"
+  default_prompt: "Use $workflow-skill to follow the repository's Git policy, immediately commit and push each scoped change with linear history and verify the remote tip."

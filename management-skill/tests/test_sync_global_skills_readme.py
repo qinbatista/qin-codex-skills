@@ -1679,6 +1679,31 @@ with publisher.temporary_workspace("check-") as directory:
         sync_global_skills.run_command(["git", "commit", "-m", "Local fixture advance"], cwd=source_dir)
         return sync_global_skills.repository_head(source_dir)
 
+    def test_remote_verification_requires_the_exact_pushed_commit_even_on_a_clean_branch(self):
+        source_dir, remote_dir = self.publication_repository()
+        git = sync_global_skills.run_command
+        base = sync_global_skills.repository_head(source_dir)
+        tip = self.advance_local_publication_commit(source_dir, "change.md", "task change\n")
+        self.assertEqual(sync_global_skills.source_worktree_paths(source_dir), [])
+        ref = "refs/heads/release-target"
+        checker = SKILLS_DIR / "workflow-skill/scripts/check_linear_history.py"
+        command = [sys.executable, str(checker), "--repo", str(source_dir), "--base", base, "--tip", tip]
+        git(command, cwd=source_dir)
+        verify = [*command, "--verify-remote", "publication", ref]
+        git(["git", "push", "publication", f"HEAD:refs/heads/archive/{ref}"], cwd=source_dir)
+        git(["git", "update-ref", "refs/remotes/publication/release-target", tip], cwd=source_dir)
+        with self.assertRaises(sync_global_skills.subprocess.CalledProcessError) as pending:
+            git(verify, cwd=source_dir)
+        self.assertIn(base, pending.exception.stderr)
+        self.assertIn(tip, pending.exception.stderr)
+        self.assertEqual(git(["git", "rev-parse", ref], cwd=remote_dir).stdout.strip(), base)
+        git(["git", "push", "publication", f"{tip}:{ref}"], cwd=source_dir)
+        self.assertIn(ref, git(verify, cwd=source_dir).stdout)
+        newer = self.advance_local_publication_commit(source_dir, "more.md", "another change\n")
+        with self.assertRaises(sync_global_skills.subprocess.CalledProcessError) as stale:
+            git(verify, cwd=source_dir)
+        self.assertIn(newer, stale.exception.stderr)
+
     def test_rebase_preserves_other_local_branches_and_requires_the_destination(self):
         source_dir, remote_dir = self.publication_repository()
         git = sync_global_skills.run_command

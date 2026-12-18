@@ -7,7 +7,7 @@ Follow the links relative to this guide so the Skills come from the same install
 | Work | Required entry |
 | --- | --- |
 | Start, scope, resume or close project work | [Task Analyze](../SKILL.md) |
-| Commit, pull, push, merge or rebase Git changes, coordinate work, wait for results or clean up resources | [Workflow](../../workflow-skill/SKILL.md) |
+| Edit any Git repository, immediately commit and push scoped changes, pull, merge, rebase, coordinate work, wait for results or clean up resources | [Workflow](../../workflow-skill/SKILL.md) |
 | Write, refactor, repair or review code and run language-neutral or Python checks | [Code](../../code-skill/SKILL.md) |
 | Create, edit or test reusable prompts and durable AI instructions | [Prompt](../../prompt-skill/SKILL.md) |
 | Select evidence or verify changed behavior and consequential outputs | [Verify](../../verify-skill/SKILL.md) |
