@@ -1,8 +1,12 @@
 # Automatic updates for grouped Qin Codex Skills
 
-Enable this only for the user who requests automatic changes to the grouped installation. A repository checkout or a native Marketplace plugin has a different owner. The existing Qin Unity hook remains independent.
+Each grouped Skill runs the installed [updater](../scripts/skill_pack_update.py) with `use` before work. The first use per local calendar day checks the published pack. A matching tree needs no archive or replacement. A changed tree installs only over the last verified bytes. Reopen the selected Skill after `updated`. A source checkout or native plugin never updates a separate group.
 
-## Set up and review
+The current installer records the downloaded files as the baseline and counts installation as today's check. To migrate an older copy, preserve any edits and run the current installer’s `update qin-codex-skills` once. Set `QIN_SKILLS_OFFLINE=1` to skip use-time checks. Skip them for read-only or no-update tasks.
+
+## Optional session checks
+
+Only enable these if requested. They share the daily record with first use.
 
 Start with the current published group in `~/.agents/skills/qin-codex-skills/`. Resolve `<updater>` below to its [management-skill/scripts/skill_pack_update.py](../scripts/skill_pack_update.py). Use `py -3` on Windows.
 
@@ -15,7 +19,7 @@ Setup verifies the installed bytes against the published release and registers o
 
 ## Check and recover
 
-The first startup or resume per local day checks the published files on `qinbatista/qin-codex-skills` branch `master`. Setup counts as that day's check. Sending a message or compacting a chat does not schedule a check. Already loaded instructions can remain in use until a fresh session.
+The first eligible check reads `qinbatista/qin-codex-skills` on `master`. The daily claim is saved before network access. Other windows and later uses share that claim, including after a failed attempt.
 
 - `status` shows registration, date and outcome. The record lives under the group's preserved `Cache/skill-updates/`. Check trust separately in Codex.
 - `current` means the files matched. On a difference, the updater checks the archive against the published tree and rechecks local files under the install lock. It reports `updated` after reading the installed files back. A version bump is optional.

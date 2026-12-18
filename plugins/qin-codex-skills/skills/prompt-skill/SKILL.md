@@ -5,6 +5,8 @@ description: "Create, review and test reusable prompts and durable AI instructio
 
 # Prompt Skill
 
+Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
+
 Keep prompts with their owners and support in project Cache from its first write under the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md).
 
 ## Scope

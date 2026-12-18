@@ -5,6 +5,8 @@ description: "Maintain Skills, project AI indexes and root guidance. Diagnose Sk
 
 # Skill Management
 
+Grouped installs run `python3 -IB "scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
+
 Before writing, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Keep scratch in the owning Cache from its first write, and source, installations and recovery backups with their owners. Check exact paths and the Git index before committing.
 
 Briefly explain the intended steps. Resolve the vault through Project Memory and use only relevant, exact-project records when available.
@@ -47,7 +49,7 @@ Check helpers, installers, validators and tests for superseded behavior. Update 
 
 ## Install
 
-For requested [automatic Qin Codex updates](references/skill-pack-updates.md), verify the grouped installation and register its daily session hook. Leave trust decisions to the user. Check registration, trust and the last outcome separately. Disable the matching hook before uninstalling.
+Grouped installs [check on first use](references/skill-pack-updates.md). Leave session hooks off unless explicitly requested. If an optional hook is registered, verify trust separately and remove that registration before uninstalling.
 
 For a supported pack, use the current [install_skill_pack.py](scripts/install_skill_pack.py) with `install`, `update` or `uninstall` and the pack name. It reads the selected package from the repository's `master` archive and installs each Skill directly inside its group. Updates and uninstall leave the group's local `Cache/` in place, including independent Git checkouts and user data. Reinstallation reuses it. Resolve helpers relative to the loaded Skill or its siblings.
 

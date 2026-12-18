@@ -507,7 +507,7 @@
           "file": "management-skill/scripts/skill_pack_update.py",
           "symbol": "check_daily",
           "anchor": "def check_daily(group, today):",
-          "summary": "Claim one attempt per local day and keep the last verified installation fingerprint on failure."
+          "summary": "Share a daily claim between on_use and session_start. Preserve the last verified installation fingerprint on failure."
         },
         {
           "id": "daily-skill-pack-test",

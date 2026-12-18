@@ -5,6 +5,8 @@ description: "Optimize code and workflows, audit agent instructions and Skills, 
 
 # Optimization Skill
 
+Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
+
 Keep benchmarks, fixtures, reports and tool caches in their isolated owner from the first write under the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md).
 
 ## Scope

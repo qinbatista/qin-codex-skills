@@ -1,14 +1,18 @@
 """Install a published Qin Skill pack into one user-global directory."""
 
 import argparse
+import hashlib
 import io
 import json
 import re
 import shutil
+import sqlite3
 import stat
 import tempfile
 import urllib.request
 import zipfile
+from contextlib import closing
+from datetime import date
 from pathlib import Path, PurePosixPath
 
 
@@ -197,6 +201,28 @@ def apply_pack(root, pack, files, scratch=None, *, before_replace=None):
         lock.rmdir()
 
 
+def record_installation(group, pack, files):
+    """Trust only the downloaded package and count the explicit install as today's check."""
+    data = group / "Cache" / "skill-updates"
+    state = data / "daily.sqlite3"
+    installer = data / "install_skill_pack.py"
+    if any(path.is_symlink() for path in (group, group / "Cache", data, state, installer)):
+        raise ValueError("Linked update path needs review")
+    data.mkdir(parents=True, exist_ok=True)
+    if pack == "qin-unity-skills":
+        # Unity also works on machines that have never installed Qin Codex.
+        with tempfile.TemporaryDirectory(dir=data) as stage:
+            copy = Path(stage) / installer.name
+            copy.write_bytes(Path(__file__).read_bytes())
+            copy.replace(installer)
+    inventory = {path.as_posix(): hashlib.sha1(f"blob {len(content)}\0".encode() + content).hexdigest()
+                 for path, (content, mode) in files.items()}
+    baseline = hashlib.sha256(json.dumps(inventory, sort_keys=True).encode()).hexdigest()
+    with closing(sqlite3.connect(state, timeout=3)) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS checks (id INTEGER PRIMARY KEY, day TEXT, result TEXT, baseline TEXT)")
+        db.execute("INSERT OR REPLACE INTO checks (id,day,result,baseline) VALUES (1,?,'current',?)", (date.today().isoformat(), baseline))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("install", "update", "uninstall"))
@@ -206,7 +232,9 @@ def main():
     try:
         files = None if args.action == "uninstall" else package_files(fetch_pack(args.pack), args.pack)
         location = apply_pack(Path.home().resolve() / ".agents" / "skills", args.pack, files, args.staging_dir)
-    except (OSError, ValueError, TypeError, zipfile.BadZipFile) as error:
+        if files is not None:
+            record_installation(location, args.pack, files)
+    except (OSError, ValueError, TypeError, sqlite3.Error, zipfile.BadZipFile) as error:
         parser.exit(1, f"{error}\n")
     print(f"{'Removed' if files is None else 'Installed'} {location}")
 

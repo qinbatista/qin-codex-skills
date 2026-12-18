@@ -5,6 +5,8 @@ description: "Use for any Git repository edit, immediate scoped commits and push
 
 # Workflow
 
+Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
+
 Before editing any Git repository, check [branch ownership](#git-branch-ownership). An edit request includes [immediate commit and push](#immediate-commit-and-push) even when the user never mentions Git. Use [linear updates](#linear-local-updates) for integration, including merge requests.
 
 Before implementation or payload writes, make the [unit cleanup plan](references/project-cache-artifact-policy.md#plan-before-producing-files). Record purpose, deletion set, final destinations and any exact retained inputs with consumers and end conditions. Default to releasing all scratch. Avoid shared pools, convenience backups and speculative copies. Keep source, deliverables and native runtime or assets with their owners. Apply the [project Cache artifact policy](references/project-cache-artifact-policy.md) before writes.

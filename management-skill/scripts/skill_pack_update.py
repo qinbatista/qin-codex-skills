@@ -217,12 +217,23 @@ def configure(home, action, group):
     return hook in groups
 
 
+def on_use():
+    """Only a grouped Skill may update its own installation."""
+    if os.environ.get("QIN_SKILLS_OFFLINE") == "1" or Path(__file__).resolve() != GROUP / SCRIPT:
+        return
+    today = date.today()
+    if last_check(GROUP).get("day") != today.isoformat() and check_daily(GROUP, today) == "updated":
+        print("updated")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("check", "status", "enable", "disable", "session"))
+    parser.add_argument("action", choices=("use", "check", "status", "enable", "disable", "session"))
     args = parser.parse_args()
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     try:
+        if args.action == "use":
+            return on_use()
         if args.action == "session":
             session_start(json.load(sys.stdin), GROUP)
             return
@@ -232,6 +243,9 @@ def main():
         registered = configure(home, args.action, GROUP)
         print(json.dumps({"registered": registered, "last_check": last_check(GROUP)}))
     except ERRORS as error:
+        if args.action == "use":
+            print(f"Qin Codex update skipped: {error}", file=sys.stderr)
+            return
         if args.action != "session":
             parser.exit(1, f"{error}\n")
 

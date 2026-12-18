@@ -5,6 +5,8 @@ description: "Recall or record scoped project knowledge in Obsidian. Match the p
 
 # Project Memory
 
+Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
+
 Before writing support or probes, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Keep scratch in the owning project Cache from its first write and durable memory in Obsidian.
 
 Record durable project architecture, ownership, contracts, decisions, preferences, problems, user corrections and attempted solutions in one store. At completion, failure or pause, capture the verified state and date, actual results and evidence, open issues and next steps. Use existing reason, result, decisions, verification and risks fields. Keep claims at the scope verified. Follow [project knowledge](references/project-knowledge.md) for recall, entries and consolidation.

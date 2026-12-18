@@ -1,6 +1,6 @@
 # Management
 
-For [automatic updates](../../../management-skill/references/skill-pack-updates.md), start at `daily-skill-pack-update`. In [skill_pack_update.py](../../../management-skill/scripts/skill_pack_update.py), `configure` owns the grouped hook, `session_start` filters events and `update_group` compares the published tree, download and installed bytes. Follow `daily-skill-pack-test` for same-version replacement and its adjacent registration, concurrency and failure cases.
+For [automatic updates](../../../management-skill/references/skill-pack-updates.md), follow `record_installation` in [the installer](../../../management-skill/scripts/install_skill_pack.py) for the initial baseline and `on_use` in [the updater](../../../management-skill/scripts/skill_pack_update.py) for the grouped entry. Optional session events and direct use share `daily-skill-pack-update`. Verify changed files, a no-op day, local edits and concurrent starts with `daily-skill-pack-test`.
 
 Use [testing and release](testing-release.md) for the clean-clone gate and capability map. [Workflow](workflow.md) owns quiet child processes, candidate output, Git delivery and cleanup.
 

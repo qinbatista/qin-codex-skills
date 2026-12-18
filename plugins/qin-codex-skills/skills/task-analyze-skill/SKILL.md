@@ -5,6 +5,8 @@ description: "Scope, resume and close project tasks. Identify the requested outc
 
 # Task Analyze
 
+Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
+
 Read the request and [matching Qin Skills](references/global-skill-routing.md). Apply required startup and source-owner gates before project discovery or scoped memory recall.
 
 Run [automatic project AI index](../management-skill/references/project-ai-index.md) at start/resume and finish for the current project only. Reference lookups skip its gate and maintenance. Only an explicit change of main project changes the scope. Ask for consent only before first bootstrap. Repair or expand existing indexes automatically within editable scope. For every project change, update and read back related index guidance or metadata before delivery. Reconcile concise root `AGENTS.md` when needed and check for remaining guidance changes in this chat.

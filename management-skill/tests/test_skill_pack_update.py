@@ -2,6 +2,7 @@
 
 import io
 import json
+import os
 import sys
 import zipfile
 from datetime import date
@@ -39,6 +40,36 @@ class SkillPackUpdateTests(ProjectCacheTestCase):
 
     def release(self):
         return {name: updates.git_blob(contents) for name, contents in self.files.items()}
+
+    def test_first_use_after_install_shares_the_daily_claim(self):
+        for skill in updates.SKILLS:
+            entry = Path(__file__).resolve().parents[2] / skill / "SKILL.md"
+            self.assertIn('skill_pack_update.py" use', entry.read_text(encoding="utf-8"))
+        package = updates.installer.package_files(self.archive(), updates.PACK)
+        updates.installer.record_installation(self.group, updates.PACK, package)
+        self.files["code-skill/SKILL.md"] = b"next release"
+        with mock.patch.object(updates, "GROUP", self.group), mock.patch.dict(os.environ, QIN_SKILLS_OFFLINE="0"):
+            updates.on_use()
+            with mock.patch.object(updates, "__file__", str(self.group / updates.SCRIPT)):
+                updates.on_use()
+                self.remote.assert_not_called()
+                with mock.patch.object(updates, "date") as calendar, mock.patch.object(updates.installer, "fetch_pack", return_value=self.archive()) as fetch:
+                    calendar.today.return_value = date(2099, 1, 2)
+                    with mock.patch.dict(os.environ, QIN_SKILLS_OFFLINE="1"):
+                        updates.on_use()
+                    self.remote.assert_not_called()
+                    with mock.patch("builtins.print") as output:
+                        updates.on_use()
+                        updates.on_use()
+                        updates.session_start({"hook_event_name": "SessionStart", "source": "resume"}, self.group)
+                    output.assert_called_once_with("updated")
+                    fetch.assert_called_once_with(updates.PACK)
+                    self.assertEqual(self.entry.read_bytes(), b"next release")
+                    calendar.today.return_value = date(2099, 1, 3)
+                    updates.on_use()
+                    updates.on_use()
+                    self.assertEqual(fetch.call_count, 1)
+                    self.assertEqual(self.remote.call_count, 2)
 
     def test_daily_update(self):
         self.assertEqual(updates.check_daily(self.group, date(2026, 1, 1)), "current")

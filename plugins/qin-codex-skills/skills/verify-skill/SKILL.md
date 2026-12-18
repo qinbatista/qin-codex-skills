@@ -5,6 +5,8 @@ description: "Verify a change, investigate a reported defect or check a delivere
 
 # Verify
 
+Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
+
 Before verification writes, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Put scratch and tool caches in the isolated run from the first write. Keep maintained tests with their source owner and check exact paths and the Git index before committing. Run disposable test commands in Workflow's [registered CLI working directory](../workflow-skill/references/project-cache-artifact-policy.md#disposable-cli-working-directory). Check that the run and its registration disappear on exit, including after a failed test.
 
 Verify in the active task. Use scoped Project Memory and skip absent records. Apply [Task Analyze's action completion rule](../task-analyze-skill/SKILL.md#complete-action-requests) when a check fails or cannot run.
