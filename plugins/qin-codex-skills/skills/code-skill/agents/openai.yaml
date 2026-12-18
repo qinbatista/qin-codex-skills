@@ -1,4 +1,4 @@
 interface:
   display_name: "Code"
   short_description: "Write, review and refactor code with clear ownership"
-  default_prompt: "Use $code-skill to fix this bug and test the affected behavior."
+  default_prompt: "Use $code-skill to fix the CSV exporter that drops zero totals and add a regression showing zero, a blank field and a positive value survive a round trip."

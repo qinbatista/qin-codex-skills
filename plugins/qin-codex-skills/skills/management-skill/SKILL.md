@@ -1,6 +1,6 @@
 ---
 name: management-skill
-description: "Create, update, install or publish Skills, repair Skill paths, and maintain project AI indexes and root guidance."
+description: "Maintain Skills, project AI indexes and root guidance. Diagnose Skill selection, packaging and installation issues and handle authorized releases."
 ---
 
 # Skill Management
@@ -11,7 +11,7 @@ Briefly explain the intended steps. Resolve the vault through Project Memory and
 
 ## Maintain
 
-For a Skill review, compare one request that should select it with a similar request owned elsewhere. Put the distinction in the description. Follow the selected route to its actual input, action and success check. Fix the source first and verify generated copies through their publisher.
+Compare a request the Skill should handle with a similar request owned elsewhere. Put the distinction in the description. Give the starter prompt a concrete input and observable result. Follow both routes to the consumer. For a stale rule, identify the file the session loads. A Skill release leaves global `AGENTS.md` unchanged. For a [release handoff](../workflow-skill/references/work-handoffs.md#check-the-combined-result), compare the maintained entry, published revision, package and installed copy. Trace the first difference to its owner. If all match, check selection in a fresh session.
 
 ### Automatic project AI index
 

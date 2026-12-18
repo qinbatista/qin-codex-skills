@@ -1,6 +1,6 @@
 ---
 name: project-memory-skill
-description: "Recall or record project decisions in Obsidian by project, module, file or symbol. Use for durable knowledge and inline project closeout."
+description: "Recall or record scoped project knowledge in Obsidian. Match the project, module, file or symbol and check current evidence before reusing past decisions. Handle inline memory closeout."
 ---
 
 # Project Memory
@@ -12,6 +12,8 @@ Record durable project architecture, ownership, contracts, decisions, preference
 Write and review all new or revised durable prose in English, including entries, synthesis and event summaries. Preserve exact evidence and event history.
 
 ## Recall before work
+
+When a [handoff](../workflow-skill/references/work-handoffs.md#check-the-combined-result) cites a past fix, match the project, file and revision before relying on it. A passing result for an older implementation is historical evidence. Check the current caller and record only what the new evidence supports.
 
 Resolve the actual project first. Run `scripts/obsidian_vault_setup.py --project-root PROJECT_ROOT` to find the configured vault or generate the first private vault from [qin-llm-wiki](https://github.com/qinbatista/qin-llm-wiki) outside Codex and the project. Use `--vault PATH` for a chosen location or `--source PATH` for an offline generator. Report the verified vault path and remind the user to back up the whole vault containing Codex and project memory regularly.
 

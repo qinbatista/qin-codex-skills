@@ -8,12 +8,14 @@ Follow the links relative to this guide so the Skills come from the same install
 | --- | --- |
 | Start, scope, resume or close project work | [Task Analyze](../SKILL.md) |
 | Edit any Git repository, immediately commit and push scoped changes, pull, merge, rebase, coordinate work, wait for results or clean up resources | [Workflow](../../workflow-skill/SKILL.md) |
-| Write, refactor, repair or review code and run language-neutral or Python checks | [Code](../../code-skill/SKILL.md) |
-| Create, edit or test reusable prompts and durable AI instructions | [Prompt](../../prompt-skill/SKILL.md) |
-| Select evidence or verify changed behavior and consequential outputs | [Verify](../../verify-skill/SKILL.md) |
+| Diagnose, implement, refactor or review code, including Python and code that constructs a prompt | [Code](../../code-skill/SKILL.md) |
+| Design or test reusable instructions, input authority and output formats for a prompt | [Prompt](../../prompt-skill/SKILL.md) |
+| Reproduce a finding, select evidence or check behavior at the actual consumer | [Verify](../../verify-skill/SKILL.md) |
 | Plan repeatable local work, optimize code or workflows, or audit and ablate unstructured agent-facing text | [Optimization](../../optimization-skill/SKILL.md) |
 | Recall or maintain project knowledge in Obsidian | [Project Memory](../../project-memory-skill/SKILL.md) |
-| Maintain Skills, installations and project AI indexes | [Skill Management](../../management-skill/SKILL.md) |
+| Maintain Skill selection, packaging, installation, publication or project AI indexes | [Skill Management](../../management-skill/SKILL.md) |
+
+For mixed work, follow the requested result. A review stops at supported findings unless the user asks for changes. For a prompt embedded in code, check the instructions with Prompt, interpolation with Code and the parsed result with Verify. Use [independent assignments](../../workflow-skill/references/work-handoffs.md) only where the work can be separated.
 
 For language, platform or feature-specific work, also match the descriptions of other installed Skills. When a matching pack supplies its own `*/references/global-skill-routing.md`, read it and open the entries it selects. Otherwise open the matching Skill directly. Code supplies the shared writing rules and Verify the evidence standards.
 

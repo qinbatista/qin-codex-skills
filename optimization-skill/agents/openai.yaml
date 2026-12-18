@@ -1,4 +1,4 @@
 interface:
   display_name: "Optimization"
   short_description: "Measure performance and audit agent instructions"
-  default_prompt: "Use $optimization-skill to measure this workflow and verify whether the proposed change improves it."
+  default_prompt: "Use $optimization-skill to check whether this cache change meets the 200 ms budget using matched cold and warm runs and identical output checks."

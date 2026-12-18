@@ -1,6 +1,6 @@
 ---
 name: task-analyze-skill
-description: "Start, resume or close project work. Define acceptance criteria, follow through on delivery, and handle chat naming and final Skill and memory reporting."
+description: "Scope, resume and close project tasks. Identify the requested outcome, constraints and acceptance evidence, then carry authorized actions through delivery. Own chat naming and final Skill and memory reporting."
 ---
 
 # Task Analyze
@@ -12,6 +12,8 @@ Run [automatic project AI index](../management-skill/references/project-ai-index
 When inspection reports `compression.status: due`, follow [AI Index Compression](../management-skill/references/project-ai-index.md#ai-index-compression), including exact-owner Obsidian review. Recheck after edits and before delivery. In explicit read-only scope, report flagged files only.
 
 ## Complete action requests
+
+Distinguish a question, a review and a requested change. “Is this feasible?” calls for an assessment. “If it is feasible, implement it” includes the change and verification. Before a [handoff](../workflow-skill/references/work-handoffs.md#define-one-assignment), carry forward the user's exclusions and identify the observation that would prove each requested result.
 
 State the concrete final result, what will prove it, and any required delivery before detailed execution. Say whether it is feasible given the known prerequisites. Include steps, qualitative difficulty, known models and real dependencies. Use one sentence for simple tasks. Name each parallel branch and where it joins. Say "inherited" or "model ID not exposed" when appropriate.
 

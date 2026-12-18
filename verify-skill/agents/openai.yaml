@@ -1,4 +1,4 @@
 interface:
   display_name: "Verify"
   short_description: "Test changed behavior and check the delivered result"
-  default_prompt: "Use $verify-skill to reproduce the reported issue and check that the fix works at the affected entry point."
+  default_prompt: "Use $verify-skill to review the claim that a retry creates duplicate orders, compare a retry with two distinct requests and report evidence without editing the code."

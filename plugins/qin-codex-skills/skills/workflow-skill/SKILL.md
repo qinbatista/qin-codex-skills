@@ -1,6 +1,6 @@
 ---
 name: workflow-skill
-description: "Use whenever a task edits a Git repository. Immediately commit and push each scoped change and verify the remote tip. Also handle pulls, merges, rebases, pull requests, parallel work, Monitor Mode, task resources and requested Cache/temp-* cleanup."
+description: "Use for any Git repository edit, immediate scoped commits and pushes, pulls, merges, rebases, pull requests and remote verification. Coordinate parallel assignments, Monitor Mode, task resources and requested Cache cleanup."
 ---
 
 # Workflow
@@ -31,7 +31,7 @@ For any browser-based test, prefer the Codex or ChatGPT built-in browser surface
 
 ## Keep work moving
 
-Start ready independent work through concurrent tools or authorized subagents with clear goals and disjoint writes. Serialize prerequisites, shared mutable owners and authorization. Prepare downstream work while jobs run and join when outputs are needed. Preserve active inputs and backing resources.
+Start ready independent work through concurrent tools or authorized subagents. For [parallel assignments](references/work-handoffs.md#define-one-assignment), separate writable paths and give integration to one owner. Two modules that regenerate the same manifest share a writer. Serialize prerequisites, shared mutations and authorization. Prepare downstream work during waits and [check the combined result](references/work-handoffs.md#check-the-combined-result) before releasing active inputs.
 
 Prefer completion events. Use bounded checks with backoff while independent work proceeds. If a check budget expires or a client stays stale, record the job, latest authoritative state and next recovery action. Continue through service status, a supported wait or another viable recovery path. After a timeout, look up the original request by its job ID, commit or output identity. Resume an accepted job. Retry a write only after confirming it did not land or establishing that the same request can be replayed safely. Apply Task Analyze's blocker rule once no useful authorized action remains.
 

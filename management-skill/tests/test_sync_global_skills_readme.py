@@ -474,6 +474,11 @@ with publisher.temporary_workspace("check-") as directory:
             self.assertIsNotNone(link, row)
             entries.append((guide.parent / link.group(1)).resolve(strict=True))
         self.assertCountEqual(entries, [SKILLS_DIR / name / "SKILL.md" for name in sync_global_skills.PRIMARY_SKILL_ORDER])
+        handoff = SKILLS_DIR / "workflow-skill/references/work-handoffs.md"
+        for entry in [guide, *entries]:
+            with self.subTest(entry=entry.relative_to(SKILLS_DIR)):
+                links = re.findall(r"\]\(([^)#]*work-handoffs\.md)(?:#[^)]+)?\)", entry.read_text(encoding="utf-8"))
+                self.assertEqual({(entry.parent / link).resolve() for link in links}, {handoff})
         git_route = next(line for line in guide.read_text(encoding="utf-8").splitlines() if "[Workflow](" in line)
         for action in ("commit", "push", "merge", "rebase"):
             self.assertIn(action, git_route.lower())

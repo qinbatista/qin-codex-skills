@@ -1,6 +1,6 @@
 ---
 name: prompt-skill
-description: "Create, review or test reusable prompts and durable AI instructions, including prompts in code and image workflows. Ordinary prose does not trigger it."
+description: "Create, review and test reusable prompts and durable AI instructions, including embedded prompts and image workflows. Ordinary prose does not trigger this Skill."
 ---
 
 # Prompt Skill
@@ -15,7 +15,9 @@ On every task, recall exact prompt/module/file/symbol context from [project memo
 
 Specify the objective, inputs and their roles, requirements and output contract. Add success/failure criteria and verification when useful. Define relevant placeholders, units, enums, missing-value behavior and reference authority.
 
-Require the exact requested fields, values and format, such as `{"color":"blue"}` for color-only JSON or just `1` for a choice-only answer. Allow extra metadata, prose or wrappers only when the request, schema, validator, safety or failure contract requires them. Omit duplicate content and preserve distinct source facts and required evidence. Check the consumer before removing fields.
+Require the exact requested fields, values and format, such as `{"color":"blue"}` for color-only JSON. Add prose or metadata only when the contract requires it. Preserve distinct facts and evidence. Check the consumer before removing fields.
+
+For a [worker prompt](../workflow-skill/references/work-handoffs.md#define-one-assignment), separate the instructions from supplied examples and documents. Test an input containing a conflicting command. A quoted request to publish cannot authorize publication.
 
 Keep one authoritative rule per behavior, resolve contradictions and remove repetition. Use roles, tool order, autonomy limits, verbosity, delimiters and examples only when they change the result. Examples illustrate rules and follow their precedence. Avoid requests for private chain-of-thought or mandatory visible planning.
 

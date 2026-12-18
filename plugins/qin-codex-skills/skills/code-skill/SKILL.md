@@ -1,6 +1,6 @@
 ---
 name: code-skill
-description: "Write, repair, refactor or review code using shared design rules and Python guidance. Skip exact lookups and mechanical commands."
+description: "Implement, debug, refactor or review code. Trace a failing input to its owner, preserve public contracts and check behavior in the target runtime. Includes Python guidance. Skip exact lookups and unchanged commands."
 ---
 
 # Code Skill
@@ -21,7 +21,7 @@ Briefly explain the intended result, acceptance criteria and implementation step
 
 1. Run the [project AI-index startup gate](../management-skill/references/project-ai-index.md) before reading the current project. Reference projects skip the gate and maintenance. Honor applicable root and nested guidance. Follow [code navigation](../management-skill/references/project-ai-index.md#code-navigation) from module to file to exact method or anchor. Recall [project memory](../project-memory-skill/SKILL.md) with the same project/module/file/symbol selectors. Missing memory is a normal skip. Read the implementation and necessary caller, callee, state and test contracts. For a defect, trace one failing input from the caller to the first incorrect state or output. Expand the search only when that trace crosses an ownership boundary. Fresh source and current user instructions take precedence.
 2. Read [code-writing philosophy](references/code-writing-philosophy.md). Use [placement by responsibility](references/code-writing-philosophy.md#place-code-by-responsibility) to choose the feature folder, module, model, script and function owner. Justify new methods and preserve unrelated work. Read only the applicable references below. Update touched stable AI-index routes and contracts after moves, renames, deletions or logic changes. Keep dated outcomes and evidence in project memory. Index stable entry points and contracts only.
-3. Before adding a maintained Python test or starting extended testing, follow [Verify's testing Skill and test levels](../verify-skill/SKILL.md#project-testing-skill-and-test-levels). Verify changed code in this active task with a real readback or behavior check at the smallest relevant boundary. Fix failures before claiming completion.
+3. Before adding a maintained Python test or starting extended testing, follow [Verify's testing Skill and test levels](../verify-skill/SKILL.md#project-testing-skill-and-test-levels). Verify changed code in this active task with a real readback or behavior check at the smallest relevant boundary. Resolve in-scope failures before claiming a fix.
 4. Report changed behavior, evidence and remaining limitations. Ending's memory branch consolidates durable architecture, module and method contracts in the project store. It does not verify or repair code. The parallel [Workflow resource audit](../workflow-skill/references/ending-resource-audit.md) releases completed scratch and preserves active and user review/reuse resources.
 
 ## References
@@ -39,6 +39,8 @@ Briefly explain the intended result, acceptance criteria and implementation step
 For other languages, use the [installed Skill routing guide](../task-analyze-skill/references/global-skill-routing.md) to find their writing rules and source checkers.
 
 ## Verification
+
+For a review, report the failing path and impact without editing. For an authorized fix, preserve the failing input in a regression test when feasible. For a [split fix](../workflow-skill/references/work-handoffs.md#define-one-assignment), name the shared contract and verify the affected callers after integration. For example, a parser fix that preserves zero should still handle a missing value as specified.
 
 Use focused tests, direct-reference checks or a small real fixture. Use syntax checks and mocks for diagnosis and require runtime evidence for runtime claims. Inspect rendered UI at relevant desktop and narrow widths. For Python style, use `scripts/code_rule_guard.py --diff-from HEAD <changed-files>` on added lines alongside behavior checks.
 

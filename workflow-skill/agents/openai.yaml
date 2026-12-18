@@ -1,4 +1,4 @@
 interface:
   display_name: "Workflow"
-  short_description: "Commit and push each change, then verify the remote tip"
-  default_prompt: "Use $workflow-skill to follow the repository's Git policy, immediately commit and push each scoped change with linear history and verify the remote tip."
+  short_description: "Coordinate parallel work and verify Git delivery"
+  default_prompt: "Use $workflow-skill to coordinate parser and exporter changes with one owner for the shared schema, then verify the combined round trip and authorized Git delivery."

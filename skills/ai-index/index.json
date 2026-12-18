@@ -10,7 +10,7 @@
   "modules": [
     {
       "id": "task-analyze",
-      "summary": "Task goals, chat naming, action completion and final Skill reporting",
+      "summary": "Assessment, review and implementation scope, chat naming, action completion and final Skill reporting",
       "document": "skills/ai-index/modules/task-analyze.md",
       "sources": [
         "task-analyze-skill"
@@ -24,7 +24,7 @@
     },
     {
       "id": "workflow",
-      "summary": "Immediate scoped Git commits and pushes, linear history and remote verification, task coordination and project Cache ownership",
+      "summary": "Independent assignments, shared writers, immediate scoped Git delivery, linear history, remote verification and project Cache ownership",
       "document": "skills/ai-index/modules/workflow.md",
       "sources": [
         "workflow-skill"
@@ -309,7 +309,7 @@
     },
     {
       "id": "verify",
-      "summary": "Active-task evidence planning and consequential-result acceptance",
+      "summary": "Review findings, distinguish unverified risks and check consequential results in the active task",
       "document": "skills/ai-index/modules/verify.md",
       "sources": [
         "verify-skill"
@@ -748,7 +748,7 @@
           "file": "management-skill/tests/test_sync_global_skills_readme.py",
           "symbol": "SyncGlobalSkillsReadmeTest.test_general_routing_table_matches_the_managed_pack",
           "anchor": "def test_general_routing_table_matches_the_managed_pack(self):",
-          "summary": "Resolve the full routing table against the pack that owns the guide."
+          "summary": "Resolve all eight entries and their shared Workflow handoff guide within the distributed pack."
         },
         {
           "id": "distributed-links-test",
@@ -782,7 +782,7 @@
     },
     {
       "id": "testing-release",
-      "summary": "Project test registry and global Skill clean-clone release coverage",
+      "summary": "Project test registry, Verify evidence levels and clean-clone release coverage",
       "document": "skills/ai-index/modules/testing-release.md",
       "sources": [
         ".agents/skills/testing-skill",
@@ -792,10 +792,6 @@
         {
           "module": "management",
           "reason": "The capability catalog, candidate assembly and release gate have one maintained publisher owner."
-        },
-        {
-          "module": "verify",
-          "reason": "The selected test level must actually support the acceptance claim."
         }
       ]
     }

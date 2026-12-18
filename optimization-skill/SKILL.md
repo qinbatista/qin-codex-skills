@@ -1,6 +1,6 @@
 ---
 name: optimization-skill
-description: "Optimize code or workflows, audit agent instructions and Skills, or plan repeatable local checks. Measure gains and use blinded ablation for pruning."
+description: "Optimize code and workflows, audit agent instructions and Skills, or plan repeatable local checks. Compare matched workloads and use blinded ablation for empirical text pruning."
 ---
 
 # Optimization Skill
@@ -36,6 +36,8 @@ When asked to audit, shrink, or prove the value of `AGENTS.md`, Skills, `.cursor
 4. Score with `scorecard`, report never-opened docs and where text helped or hurt, delete text failing the pre-registered prune rule within authorized scope, and convert recurring failure modes into tests or lints rather than new prose.
 
 ## Verification and measurement
+
+For a [benchmark handoff](../workflow-skill/references/work-handoffs.md#check-the-combined-result), bind baseline and candidate to the same input, environment and correctness check. If only the candidate used a warm cache, repeat under matched conditions. Report a missed budget with both values and units. Keep the original threshold unless the user changes it.
 
 Compare outputs and the relevant behavior, including order, side effects, errors and cancellation. For parallel changes, preserve deterministic collection and isolated writes, and measure elapsed time on the critical path.
 

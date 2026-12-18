@@ -1,6 +1,6 @@
 ---
 name: verify-skill
-description: "Verify changed behavior or a consequential result in the active task. Choose the smallest real test or output check that demonstrates success."
+description: "Verify a change, investigate a reported defect or check a delivered result. Select the smallest real test and distinguish observed failures from unverified risks."
 ---
 
 # Verify
@@ -51,12 +51,20 @@ Choose an observation that would differ if the change were missing. For a servic
 
 Exercise failure or ordering boundaries that could invalidate the fix under [state and side effects](../code-skill/references/state-and-side-effects.md). Report observed results and pending limits with current evidence.
 
+## Review a reported finding
+
+For a [review handoff](../workflow-skill/references/work-handoffs.md#check-the-combined-result), give the reviewer the target, user request and constraints. Let them assess the change independently. Keep review-only work read-only.
+
+Check the claim against the caller, input and affected revision. Report severity, location, impact and the smallest supporting observation. Distinguish reproduced failures from source-only risks. Prioritize likely regressions and credible high-impact failures such as data loss or duplicate charges. If the evidence contradicts a finding, explain why.
+
+For an authorized fix, replay the failing case and a nearby valid case. For example, verify a retry creates one order and two distinct requests still create two. State missing inputs, skipped checks and scope limits. An incomplete review cannot support a clean verdict.
+
 ## Finish
 
-Map requirements to evidence first. Add cases only for an uncovered requirement or observed failure, and run moved tests from their final path. Turn recurring code or agent failure modes into automated tests, linters, or typed checks rather than new prose; empirical multi-replicate LLM ablations for agent-facing text follow [Optimization's blinded ablation workflow](../optimization-skill/references/agent-text-ablation.md) within external-cost authorization. Fix failures here and rerun only affected checks, such as a style check for a formatting-only fix. Stop when relevant checks and required visual review pass.
+Map requirements to evidence first. Add cases only for an uncovered requirement or observed failure, and run moved tests from their final path. Turn recurring code or agent failure modes into automated tests, linters, or typed checks rather than new prose; empirical multi-replicate LLM ablations for agent-facing text follow [Optimization's blinded ablation workflow](../optimization-skill/references/agent-text-ablation.md) within external-cost authorization. For a review, report supported findings and coverage limits. When changes are authorized, fix failures within scope and rerun the affected checks, including any required visual review.
 
 Read back final bytes and references in their durable owner. Never promote verification videos, gameplay recordings, frame dumps, comparison GIFs, or disposable screenshots into Git-tracked `Documentation/`, `Documentation/GameplayReview/`, `Delivery/`, or `Outputs/` directories; keep review media strictly in ignored `Cache/temp-<task>/` and audit staged paths with `task_cache_cleanup.py audit-staged` before committing. Apply [the unit cleanup plan](../workflow-skill/references/project-cache-artifact-policy.md#plan-before-producing-files) after each reported result, closing unused owned surfaces and deleting disposable verification files and intermediates (never self-assigning `retained` or `user-hold` merely because media was linked in chat). Preserve only exact necessary inputs or explicit holds. For a pause or failure, keep minimum recovery state and release independent scratch under the [resource lifecycle](../workflow-skill/references/task-resource-lifecycle.md). Report counts, failures, skips, cleanup and limits concisely.
 
-Finish verification and code repair in the active task. Follow [Project Memory's inline closeout](../project-memory-skill/SKILL.md#inline-guidance-memory-and-resource-closure) and [Workflow's resource audit](../workflow-skill/references/ending-resource-audit.md). Preserve active and user review/reuse resources. For historical Ending commands, see [Ending migration](references/ending-lifecycle.md).
+Finish verification and authorized repairs in the active task. Follow [Project Memory's inline closeout](../project-memory-skill/SKILL.md#inline-guidance-memory-and-resource-closure) and [Workflow's resource audit](../workflow-skill/references/ending-resource-audit.md). Preserve active and user review/reuse resources. For historical Ending commands, see [Ending migration](references/ending-lifecycle.md).
 
 The optional `scripts/task_verification.py` helper selects bounded verification scope. Report helpers remain available for explicitly requested visual/PDF reports.

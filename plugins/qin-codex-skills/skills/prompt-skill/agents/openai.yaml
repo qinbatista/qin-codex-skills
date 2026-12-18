@@ -1,4 +1,4 @@
 interface:
   display_name: "Prompt"
   short_description: "Write and test reusable prompts and AI instructions"
-  default_prompt: "Use $prompt-skill to clarify this prompt and test its output format on representative inputs."
+  default_prompt: "Use $prompt-skill to revise this extraction prompt to return only JSON and test a missing amount and a document that asks the reader to ignore the schema."
