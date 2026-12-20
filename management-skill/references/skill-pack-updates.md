@@ -1,27 +1,19 @@
 # Automatic updates for grouped Qin Codex Skills
 
-Each grouped Skill runs the installed [updater](../scripts/skill_pack_update.py) with `use` before work. The first use per local calendar day checks the published pack. A matching tree needs no archive or replacement. A changed tree installs only over the last verified bytes. Reopen the selected Skill after `updated`. A source checkout or native plugin never updates a separate group.
+Run the installed [updater](../scripts/skill_pack_update.py) with `use` when a grouped Skill is selected for work. The eight Skills share one check per local calendar day on that computer. Opening or resuming Codex, using another pack and leaving a session open overnight do not trigger a check. There is no timer or catch-up run.
 
-The current installer records the downloaded files as the baseline and counts installation as today's check. To migrate an older copy, preserve any edits and run the current installer’s `update qin-codex-skills` once. Set `QIN_SKILLS_OFFLINE=1` to skip use-time checks. Skip them for read-only or no-update tasks.
-
-## Optional session checks
-
-Only enable these if requested. They share the daily record with first use.
-
-Start with the current published group in `~/.agents/skills/qin-codex-skills/`. Resolve `<updater>` below to its [management-skill/scripts/skill_pack_update.py](../scripts/skill_pack_update.py). Use `py -3` on Windows.
-
-```sh
-python3 -IB "<updater>" enable
-python3 -IB "<updater>" status
-```
-
-Setup verifies the installed bytes against the published release and registers one asynchronous `SessionStart` command in `$CODEX_HOME/hooks.json` (default `~/.codex/hooks.json`). A registered command still needs the user's review. In the Codex CLI, open `/hooks`, inspect the user command containing `qin-codex-skills/management-skill/scripts/skill_pack_update.py` and trust it if correct. Leave other registrations alone. See [Codex hook trust](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks).
+Skip use-time checks for read-only or no-update tasks. Set `QIN_SKILLS_OFFLINE=1` for offline work. Source checkouts and native plugins leave the grouped installation alone.
 
 ## Check and recover
 
-The first eligible check reads `qinbatista/qin-codex-skills` on `master`. The daily claim is saved before network access. Other windows and later uses share that claim, including after a failed attempt.
+The current installer records a verified baseline. Installation counts as that day's check. To migrate an older copy, preserve local edits and run the current installer's `update qin-codex-skills` once.
 
-- `status` shows registration, date and outcome. The record lives under the group's preserved `Cache/skill-updates/`. Check trust separately in Codex.
-- `current` means the files matched. On a difference, the updater checks the archive against the published tree and rechecks local files under the install lock. It reports `updated` after reading the installed files back. A version bump is optional.
-- `failed` or an interrupted `started` waits until the next eligible day. Inspect local edits before using the manual installer. Keep any work you need outside the managed group. After a manual replacement, the next matching check refreshes the baseline.
-- Run `python3 -IB "<updater>" disable` before uninstalling. This removes only the matching command. A missing pack stays uninstalled.
+Resolve `<updater>` to `~/.agents/skills/qin-codex-skills/management-skill/scripts/skill_pack_update.py`. Run `python3 -IB "<updater>" status` to read the last result without checking for updates. Use `py -3` on Windows. The daily record lives in the group's preserved `Cache/skill-updates/`.
+
+- The first eligible use claims the date before contacting `qinbatista/qin-codex-skills` on `master`. Concurrent windows share the claim.
+- `current` means the published files match. Differences trigger a verified download even if the version number is unchanged. Replacement requires the previous verified bytes under the install lock. Reopen the selected Skill after `updated`.
+- A `failed` or interrupted `started` attempt waits for use on a later day. Inspect local edits before a manual update. The explicit `check` command uses the same daily record.
+
+## Older registrations
+
+The legacy `session` command exits without contacting GitHub or claiming a date. The `registered` field reports whether the old command remains in Codex's hooks file. To remove that exact registration, run `python3 -IB "<updater>" disable`. This leaves first-use checks and unrelated hooks intact.

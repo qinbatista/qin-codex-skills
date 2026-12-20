@@ -1,4 +1,4 @@
-"""Check the grouped Qin Codex installation once per local day."""
+"""Check the grouped Qin Codex installation on first use each local day."""
 
 import argparse
 import hashlib
@@ -154,15 +154,8 @@ def check_daily(group, today):
         return result
 
 
-def session_start(event, group):
-    if not isinstance(event, dict) or event.get("hook_event_name") != "SessionStart":
-        return
-    if event.get("source") in ("startup", "resume"):
-        return check_daily(group, date.today())
-
-
 def grouped_hook():
-    # An uninstalled group must stay absent even if the registration was left behind.
+    """Identify the old registration exactly so disable preserves other commands."""
     launch = (f"import pathlib,runpy; p=pathlib.Path.home()/'.agents/skills/{PACK}/{SCRIPT}'; "
               "p.is_file() and runpy.run_path(str(p), run_name='__main__')")
     return {
@@ -177,7 +170,7 @@ def grouped_hook():
     }
 
 
-def configure(home, action, group):
+def legacy_hook_registered(home, *, remove=False):
     path = home / "hooks.json"
     if path.is_symlink():
         raise ValueError("Review the linked hooks.json before configuring updates")
@@ -192,18 +185,10 @@ def configure(home, action, group):
     matches = [item for item in groups if f"{PACK}/{SCRIPT}" in json.dumps(item)]
     if matches and matches != [hook]:
         raise ValueError("Review the existing Qin Codex update command before changing its registration")
-    if action == "status" or bool(matches) == (action == "enable"):
+    if not remove or not matches:
         return bool(matches)
-    if action == "enable":
-        # Only a verified installation can become the baseline for unattended replacement.
-        result = check_daily(group, date.today())
-        if result not in ("current", "updated"):
-            raise ValueError(f"Verify the grouped installation before setup: {result}")
-        groups.append(hook)
-    else:
-        groups.remove(hook)
+    groups.remove(hook)
 
-    home.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=home, delete=False) as stream:
         pending = Path(stream.name)
         try:
@@ -214,7 +199,7 @@ def configure(home, action, group):
             pending.replace(path)
         finally:
             pending.unlink(missing_ok=True)
-    return hook in groups
+    return False
 
 
 def on_use():
@@ -230,24 +215,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("use", "check", "status", "enable", "disable", "session"))
     args = parser.parse_args()
+    # A previous installation may still invoke this command before any Skill is used.
+    if args.action == "session":
+        return
+    if args.action == "enable":
+        parser.error("First-use checks are built in. Session hooks are retired.")
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     try:
         if args.action == "use":
             return on_use()
-        if args.action == "session":
-            session_start(json.load(sys.stdin), GROUP)
-            return
         if args.action == "check":
             print(check_daily(GROUP, date.today()))
             return
-        registered = configure(home, args.action, GROUP)
-        print(json.dumps({"registered": registered, "last_check": last_check(GROUP)}))
+        registered = legacy_hook_registered(home, remove=args.action == "disable")
+        print(json.dumps({"trigger": "first_use", "registered": registered, "last_check": last_check(GROUP)}))
     except ERRORS as error:
         if args.action == "use":
             print(f"Qin Codex update skipped: {error}", file=sys.stderr)
             return
-        if args.action != "session":
-            parser.exit(1, f"{error}\n")
+        parser.exit(1, f"{error}\n")
 
 
 if __name__ == "__main__":

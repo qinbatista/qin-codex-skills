@@ -61,7 +61,6 @@ class SkillPackUpdateTests(ProjectCacheTestCase):
                     with mock.patch("builtins.print") as output:
                         updates.on_use()
                         updates.on_use()
-                        updates.session_start({"hook_event_name": "SessionStart", "source": "resume"}, self.group)
                     output.assert_called_once_with("updated")
                     fetch.assert_called_once_with(updates.PACK)
                     self.assertEqual(self.entry.read_bytes(), b"next release")
@@ -134,40 +133,49 @@ class SkillPackUpdateTests(ProjectCacheTestCase):
                 with self.assertRaises(ValueError):
                     updates.parse_tree(data)
 
-    def test_registration_preserves_other_hooks_and_rejects_conflicts(self):
+    def test_legacy_removal_preserves_other_hooks_and_rejects_conflicts(self):
         home = self.fixture_root / "Codex home"
         home.mkdir()
         path = home / "hooks.json"
         other = {"matcher": "startup|resume", "hooks": [{"type": "command", "command": "other"}]}
         original = {"hooks": {"SessionStart": [other], "Stop": []}}
-        path.write_text(json.dumps(original), encoding="utf-8")
-        self.assertTrue(updates.configure(home, "enable", self.group))
-        added = path.read_bytes()
-        self.assertEqual(json.loads(added)["hooks"]["SessionStart"], [other, updates.grouped_hook()])
-        self.assertTrue(updates.configure(home, "enable", self.group))
+        added = json.dumps({"hooks": {"SessionStart": [other, updates.grouped_hook()], "Stop": []}}).encode()
+        path.write_bytes(added)
+        self.assertTrue(updates.legacy_hook_registered(home))
         self.assertEqual(path.read_bytes(), added)
-        self.remote.assert_called_once()
-        self.assertFalse(updates.configure(home, "disable", self.group))
-        self.assertFalse(updates.configure(home, "status", self.group))
+        self.assertFalse(updates.legacy_hook_registered(home, remove=True))
+        self.assertFalse(updates.legacy_hook_registered(home))
         self.assertEqual(json.loads(path.read_bytes()), original)
         altered = added.replace(b"startup|resume", b"startup")
         path.write_bytes(altered)
         with self.assertRaises(ValueError):
-            updates.configure(home, "enable", self.group)
+            updates.legacy_hook_registered(home, remove=True)
         self.assertEqual(path.read_bytes(), altered)
-
-    def test_events_claim_only_one_attempt_even_during_a_check(self):
-        for event in (None, {}, {"hook_event_name": "Stop", "source": "resume"},
-                      {"hook_event_name": "SessionStart", "source": "compact"}):
-            updates.session_start(event, self.group)
         self.remote.assert_not_called()
-        resume = {"hook_event_name": "SessionStart", "source": "resume"}
 
-        def overlapping_start():
-            self.assertEqual(updates.session_start(resume, self.group), "started")
+    def test_session_commands_leave_first_use_unclaimed(self):
+        with mock.patch.object(updates, "GROUP", self.group), mock.patch.dict(os.environ, CODEX_HOME=str(self.fixture_root)):
+            for source in ("startup", "resume", "compact"):
+                event = json.dumps({"hook_event_name": "SessionStart", "source": source})
+                with mock.patch.object(sys, "argv", ["updater", "session"]), mock.patch.object(sys, "stdin", io.StringIO(event)):
+                    updates.main()
+            with mock.patch.object(sys, "argv", ["updater", "enable"]), mock.patch.object(sys, "stderr", io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    updates.main()
+        self.assertFalse((self.fixture_root / "hooks.json").exists())
+        self.assertFalse(updates.state_path(self.group).exists())
+        self.remote.assert_not_called()
+
+    def test_overlapping_uses_claim_one_check(self):
+        def overlapping_use():
+            self.assertEqual(updates.last_check(self.group)["result"], "started")
+            updates.on_use()
             return self.release()
 
-        self.remote.side_effect = overlapping_start
-        self.assertEqual(updates.session_start(dict(resume, source="startup"), self.group), "current")
-        self.assertEqual(updates.session_start(resume, self.group), "current")
+        self.remote.side_effect = overlapping_use
+        with mock.patch.object(updates, "GROUP", self.group), mock.patch.object(updates, "__file__", str(self.group / updates.SCRIPT)):
+            with mock.patch.dict(os.environ, QIN_SKILLS_OFFLINE="0"):
+                updates.on_use()
+                updates.on_use()
+        self.assertEqual(updates.last_check(self.group)["result"], "current")
         self.remote.assert_called_once()

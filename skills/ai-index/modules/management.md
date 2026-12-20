@@ -1,6 +1,6 @@
 # Management
 
-For [automatic updates](../../../management-skill/references/skill-pack-updates.md), follow `record_installation` in [the installer](../../../management-skill/scripts/install_skill_pack.py) for the initial baseline and `on_use` in [the updater](../../../management-skill/scripts/skill_pack_update.py) for the grouped entry. Optional session events and direct use share `daily-skill-pack-update`. Verify changed files, a no-op day, local edits and concurrent starts with `daily-skill-pack-test`.
+For [automatic updates](../../../management-skill/references/skill-pack-updates.md), follow `record_installation` in [the installer](../../../management-skill/scripts/install_skill_pack.py) for the initial baseline and `on_use` in [the updater](../../../management-skill/scripts/skill_pack_update.py) for the grouped entry. Only Skill use triggers an automatic check. Follow `daily-skill-pack-update` for date ownership. The `daily-skill-pack-test` suite covers changed files, local edits and overlapping uses. Its `test_session_commands_leave_first_use_unclaimed` case checks that legacy commands never claim a date.
 
 Use [testing and release](testing-release.md) for the clean-clone gate and capability map. [Workflow](workflow.md) owns quiet child processes, candidate output, Git delivery and cleanup.
 

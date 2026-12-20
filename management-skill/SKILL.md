@@ -49,7 +49,7 @@ Check helpers, installers, validators and tests for superseded behavior. Update 
 
 ## Install
 
-Grouped installs [check on first use](references/skill-pack-updates.md). Leave session hooks off unless explicitly requested. If an optional hook is registered, verify trust separately and remove that registration before uninstalling.
+Grouped installs [check on first use](references/skill-pack-updates.md). Starting or resuming Codex leaves unused packs alone. Use the updater's `disable` command to remove an obsolete session hook on request.
 
 For a supported pack, use the current [install_skill_pack.py](scripts/install_skill_pack.py) with `install`, `update` or `uninstall` and the pack name. It reads the selected package from the repository's `master` archive and installs each Skill directly inside its group. Updates and uninstall leave the group's local `Cache/` in place, including independent Git checkouts and user data. Reinstallation reuses it. Resolve helpers relative to the loaded Skill or its siblings.
 

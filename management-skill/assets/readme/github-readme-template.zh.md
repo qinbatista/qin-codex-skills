@@ -22,7 +22,7 @@ For manual setup, save [install_skill_pack.py](https://raw.githubusercontent.com
 
 Check `~/.agents/skills/qin-codex-skills/<skill>/SKILL.md` and select `$code-skill` in Codex. `install_skill_pack.py update qin-codex-skills` replaces the whole directory from the published package. `install_skill_pack.py uninstall qin-codex-skills` removes the pack. [Installation checks](management-skill/assets/readme/examples.md#check-an-installation-and-publish-source) · [Codex Skill discovery](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
 
-Grouped Skills [check for updates](management-skill/references/skill-pack-updates.md) on first use each local day. An unchanged pack stays in place. No hook setup is required. For an older install, run the current installer’s `update qin-codex-skills` once after saving local edits.
+Grouped Skills [check for updates](management-skill/references/skill-pack-updates.md) on first use each local day. Opening or resuming Codex leaves unused packs alone. An unchanged pack stays in place. For an older install, run the current installer’s `update qin-codex-skills` once after saving local edits.
 
 ## Skill responsibilities
 
