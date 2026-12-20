@@ -4,6 +4,8 @@ For a defect, identify the caller and expected result before tracing the first i
 
 For every local edit, including tests and scripts, locate the owner through Management’s [code navigation](../../../management-skill/references/project-ai-index.md#code-navigation). Follow Code’s [placement guidance](../../../code-skill/references/code-writing-philosophy.md#place-code-by-responsibility) when choosing a module, folder or file for a rule, model, script or function. Its [method-boundary guidance](../../../code-skill/references/code-writing-philosophy.md#choose-method-boundaries-deliberately) covers cohesive operations, parameterized variants, justified extraction and when to propose a refactor.
 
+For independent tasks and runtime work, [parallelization](../../../code-skill/references/parallelization.md) covers starting ready items, overlapping downloads with verification and choosing resource limits. Workflow owns shared writers and delegation boundaries.
+
 Code owns general writing, structure, lifecycle and side-effect contracts and the Python profile. Prompt owns reusable prompt design. Select the matching language or product Skill for specialized requirements through the Code entry. Preserve supported platform behavior and quiet execution. Use the real affected case for behavior evidence.
 
 Code keeps its release tests in `code-skill/tests/`. The [project testing Skill](../../../.agents/skills/testing-skill/SKILL.md) owns the registry and the [module-boundary replay](../../../.agents/skills/testing-skill/references/module-boundaries.md). Verify owns acceptance. Workflow owns disposable tool output and process cleanup.

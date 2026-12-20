@@ -19,7 +19,7 @@ When an AI helper guarantees parsed JSON with `json_root="object"` or `json_root
 - Use at most one narrow `try`/`except` per function where the error contract permits; do not introduce exceptions as normal branching.
 - Use `if`/`else` for two outcomes. Prefer `match`/`case` for three or more on Python 3.10+; use compatible `if`/`elif` when older runtimes require it.
 - Normalize case-insensitive string comparisons once with `str(...).strip().lower()` rather than enumerating casing variants. Preserve case-sensitive contracts.
-- Read [parallelization](parallelization.md) only for authorized concurrency changes and preserve order, cancellation, errors, and side effects.
+- Apply [parallelization](parallelization.md) by default to independent work. Preserve order, cancellation, errors, and side effects.
 
 ## Logging
 

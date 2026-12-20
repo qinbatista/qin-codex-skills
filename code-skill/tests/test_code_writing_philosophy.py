@@ -60,6 +60,16 @@ class CodeWritingPhilosophyTests(unittest.TestCase):
     def test_python_is_concise_without_exporting_a_project_logger(self):
         self.assert_concepts("references/python-rules.md", ["manual formatting", "formatter unless requested", "match", "Python 3.10+", "untrusted inputs", "When the project has this logger", "Do not add this project logger to unrelated projects"])
 
+    def test_independent_work_defaults_to_bounded_parallel_execution(self):
+        self.assert_concepts("SKILL.md", ["For every task", "independent work in parallel by default", "highest useful concurrency", "conflicting writes"])
+        self.assert_concepts("references/parallelization.md", [
+            "as soon as they are ready", "within a shared limit", "ordered writes",
+            "reduce concurrency", "wait for active writers", "Delegation still requires",
+        ])
+        self.assert_concepts("references/python-rules.md", ["by default to independent work"])
+        for name in ("SKILL.md", "references/parallelization.md", "references/python-rules.md"):
+            self.assertNotIn("only for authorized concurrency", self.documents[name].casefold())
+
     def test_references_resolve_and_entry_is_compact(self):
         for relative_path, content in self.documents.items():
             if not relative_path.endswith(".md"):

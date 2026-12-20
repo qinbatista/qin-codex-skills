@@ -21,6 +21,8 @@ Name the caller, observable result and implementation steps before detailed exec
 
 ## Workflow
 
+For every task, start independent work in parallel by default. Use the highest useful concurrency within available CPU, memory, storage, network and provider limits. As soon as one item is ready, start its dependent steps while other items continue. Serialize only actual dependencies, conflicting writes and required approvals. Apply [parallelization](references/parallelization.md) to both task execution and the code you change.
+
 1. Run the [project AI-index startup gate](../management-skill/references/project-ai-index.md) before reading the current project. Reference projects skip the gate and maintenance. Honor applicable root and nested guidance. Follow [code navigation](../management-skill/references/project-ai-index.md#code-navigation) from module to file to exact method or anchor. Recall [project memory](../project-memory-skill/SKILL.md) with the same project/module/file/symbol selectors. Missing memory is a normal skip. Read the implementation and necessary caller, callee, state and test contracts. For a defect, trace one failing input from the caller to the first incorrect state or output. Expand the search only when that trace crosses an ownership boundary. Fresh source and current user instructions take precedence.
 2. Read [code-writing philosophy](references/code-writing-philosophy.md). Use [placement by responsibility](references/code-writing-philosophy.md#place-code-by-responsibility) to choose the feature folder, module, model, script and function owner. Justify new methods and preserve unrelated work. Read only the applicable references below. Update touched stable AI-index routes and contracts after moves, renames, deletions or logic changes. Keep dated outcomes and evidence in project memory. Index stable entry points and contracts only.
 3. Before adding a maintained Python test or starting extended testing, follow [Verify's testing Skill and test levels](../verify-skill/SKILL.md#project-testing-skill-and-test-levels). Verify changed code in this active task with a real readback or behavior check at the smallest relevant boundary. Resolve in-scope failures before claiming a fix.
@@ -34,7 +36,7 @@ Name the caller, observable result and implementation steps before detailed exec
 | Python | [Python rules](references/python-rules.md) |
 | UI, PDF/report layout, or other visual presentation | [Coding approach and UI preferences](references/coding-approach.md) |
 | Embedded prompts | [Prompt Skill](../prompt-skill/SKILL.md), then [prompt strings](references/prompt-generation.md) |
-| Authorized parallel implementation | [Parallelization](references/parallelization.md) |
+| Independent work, downloads and processing | [Parallelization](references/parallelization.md) |
 | Async results, pooled reuse, caches, configuration handoffs, or external retries | [State and side effects](references/state-and-side-effects.md) |
 | Host helpers, scripts, subprocesses, or tests | [Portable, quiet execution](references/skill-platform-compatibility.md) |
 
