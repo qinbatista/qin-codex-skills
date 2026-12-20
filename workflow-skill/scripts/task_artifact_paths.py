@@ -34,7 +34,7 @@ RUN_ENVIRONMENT_KEYS = ("TMP", "TEMP", "TMPDIR", "XDG_CACHE_HOME", "PIP_CACHE_DI
 
 
 @contextmanager
-def task_artifact_scope(project_root, task_id, *, borrowed_root=None):
+def task_artifact_scope(project_root, task_id, *, borrowed_root=None, cleanup_budget_seconds=10):
     """Close an owned run and registration; a borrowed run stays caller-owned."""
     root = validate_task_directory(borrowed_root, project_root) if borrowed_root else resolve_task_artifact_root(project_root, task_id, create=True)
     if not root.is_dir():
@@ -50,7 +50,7 @@ def task_artifact_scope(project_root, task_id, *, borrowed_root=None):
             try:
                 deadline = time.monotonic() + 5
                 while True:
-                    result = task_cache_cleanup.checkpoint(project_root, task_id, phase="finish", current_run=root, apply=True, budget_seconds=10, requested_only=True)
+                    result = task_cache_cleanup.checkpoint(project_root, task_id, phase="finish", current_run=root, apply=True, budget_seconds=cleanup_budget_seconds, requested_only=True)
                     waiting = any(item.get("reason") == "active open files or working directory" for item in result["results"])
                     if result.get("requested_complete") or not waiting or time.monotonic() >= deadline:
                         break

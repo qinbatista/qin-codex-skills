@@ -272,7 +272,8 @@ def command_result(check_id: str, target: str, command: list[str], root: Path, t
     if os.name == "nt":
         environment["PYTHONUTF8"] = "1"
         environment["PYTHONIOENCODING"] = "utf-8"
-    with task_artifact_scope(root, f"global-skill-check:{target}:{check_id}") as cache_root:
+    # A busy host can take more than ten seconds to confirm that all native handles closed.
+    with task_artifact_scope(root, f"global-skill-check:{target}:{check_id}", cleanup_budget_seconds=60) as cache_root:
         verify_cache_git(root, cache_root)
         temporary_cache = cache_root / "tmp"
         temporary_cache.mkdir()
