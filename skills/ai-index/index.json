@@ -275,7 +275,7 @@
     },
     {
       "id": "code",
-      "summary": "General code philosophy, Python rules, state and side effects, and portable helper checks",
+      "summary": "General code philosophy, Python rules, production Docker optimization with C++, state and side effects, and portable helper checks",
       "document": "skills/ai-index/modules/code.md",
       "sources": [
         "code-skill"

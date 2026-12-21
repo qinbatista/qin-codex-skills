@@ -1,5 +1,7 @@
 # Code
 
+For production Docker requests that also require maximum optimization, route to [production Docker](../../../code-skill/references/production-docker.md) and its [C++ Dockerfile](../../../code-skill/assets/docker/Dockerfile). Check service parity and comparable memory and speed measurements for each migration.
+
 For a defect, identify the caller and expected result before tracing the first incorrect state. Start at [SKILL.md](../../../code-skill/SKILL.md) and the selected philosophy, state, or platform reference. [code_rule_guard.py](../../../code-skill/scripts/code_rule_guard.py) checks Python source for high-confidence findings. [hidden_process.py](../../../code-skill/scripts/hidden_process.py) owns quiet subprocess options and [skill_platform_check.py](../../../code-skill/scripts/skill_platform_check.py) checks compatibility against the maintained [baseline](../../../code-skill/assets/skill-platform-baseline.json).
 
 For every local edit, including tests and scripts, locate the owner through Management’s [code navigation](../../../management-skill/references/project-ai-index.md#code-navigation). Follow Code’s [placement guidance](../../../code-skill/references/code-writing-philosophy.md#place-code-by-responsibility) when choosing a module, folder or file for a rule, model, script or function. Its [method-boundary guidance](../../../code-skill/references/code-writing-philosophy.md#choose-method-boundaries-deliberately) covers cohesive operations, parameterized variants, justified extraction and when to propose a refactor.
