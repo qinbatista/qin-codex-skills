@@ -1,6 +1,6 @@
 ---
 name: code-skill
-description: "Implement, debug, refactor or review code. Trace a failing input to its owner, preserve public contracts and check behavior in the target runtime. Includes Python guidance. Skip exact lookups and unchanged commands."
+description: "Implement, debug, refactor or review code. Trace a failing input to its owner, preserve public contracts and check behavior in the target runtime. Includes Python guidance and production Docker optimization with C++. Skip exact lookups and unchanged commands."
 ---
 
 # Code Skill
@@ -29,6 +29,8 @@ For every task, start independent work in parallel by default. Use the highest u
 4. Report changed behavior, evidence and remaining limitations. Ending's memory branch consolidates durable architecture, module and method contracts in the project store. It does not verify or repair code. The parallel [Workflow resource audit](../workflow-skill/references/ending-resource-audit.md) releases completed scratch and preserves active and user review/reuse resources.
 
 ## References
+
+For Docker work requiring both production use and maximum optimization, follow the [C++ template](references/production-docker.md).
 
 | Work | Read |
 | --- | --- |
