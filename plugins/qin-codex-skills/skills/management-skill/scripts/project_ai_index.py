@@ -9,15 +9,19 @@ import json
 import os
 import re
 import stat
+import subprocess
 import sys
 import uuid
+from collections import Counter, defaultdict
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "project-memory-skill" / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "workflow-skill" / "scripts"))
 from task_artifact_paths import project_artifact_directory, validate_task_directory
 import task_cache_cleanup
+from hidden_process import hidden_process_options
 
 
 INDEX_DIRECTORY = "skills/ai-index"
@@ -32,6 +36,8 @@ MAX_INDEX_DOCUMENTS = 256
 MAX_DISCOVERY_ENTRIES = 2000
 MAX_DISCOVERY_DEPTH = 6
 MAX_SOURCE_BYTES = 1048576
+MAX_AUDIT_BYTES = 32 * MAX_SOURCE_BYTES
+MAX_CHANGED_PATHS = 2000
 MAX_EXCERPT_BYTES = 16384
 SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 ROOT_GUIDANCE_BUDGET = (60, 6400)
@@ -284,6 +290,7 @@ def validate_index(root, overlay=None):
                 if dependency.get("module") not in identifiers or dependency["module"] == module["id"]:
                     issues.append(f"unknown or self dependency: {module['id']} -> {dependency.get('module')}")
         validate_code_targets(root, modules, overlay)
+        validate_features(modules)
         for relative in [*rules.values(), *(module.get("document") for module in modules)]:
             if not isinstance(relative, str) or not relative.startswith(directory + "/") or not relative.endswith(".md"):
                 raise ValueError("rule and module documents must be Markdown inside the project ai-index")
@@ -341,6 +348,53 @@ def validate_code_targets(root, modules, overlay):
             seen.add(destination)
 
 
+def validate_features(modules):
+    """Keep a feature's ordered steps bound to existing targets and declared dependencies."""
+    targets = {(module["id"], entry["id"]) for module in modules for entry in module.get("code_targets", [])}
+    for module in modules:
+        owner = module["id"]
+        allowed = {owner, *(dependency["module"] for dependency in module.get("dependencies", []))}
+        features = module.get("features", [])
+        if not isinstance(features, list) or len(features) > 64:
+            raise ValueError(f"features must be a list of at most 64 entries: {owner}")
+        seen = set()
+        for feature in features:
+            required = {"id", "action", "steps", "result", "verify"}
+            if not isinstance(feature, dict) or not required <= feature.keys() <= required | {"pitfalls"}:
+                raise ValueError(f"feature needs id, action, steps, result, verify and optional pitfalls: {owner}")
+            validate_feature_text(feature, required - {"steps"}, owner)
+            name = feature["id"]
+            if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) or name in seen:
+                raise ValueError(f"invalid or duplicate feature ID: {owner}/{name}")
+            seen.add(name)
+            steps = feature["steps"]
+            if not isinstance(steps, list) or not 1 <= len(steps) <= 32 or not all(isinstance(step, str) for step in steps):
+                raise ValueError(f"feature requires 1 to 32 target IDs: {owner}/{name}")
+            identities = [feature_step(owner, step) for step in steps]
+            if identities[0][0] != owner or any(identity not in targets or identity[0] not in allowed for identity in identities):
+                raise ValueError(f"feature must start locally and use known targets in its module or dependencies: {owner}/{name}")
+            pitfalls = feature.get("pitfalls", [])
+            if not isinstance(pitfalls, list) or len(pitfalls) > 16:
+                raise ValueError(f"pitfalls must be a list of at most 16 entries: {owner}/{name}")
+            for pitfall in pitfalls:
+                fields = {"symptom", "cause", "guard", "check"}
+                if not isinstance(pitfall, dict) or pitfall.keys() != fields:
+                    raise ValueError(f"pitfall needs symptom, cause, guard and check: {owner}/{name}")
+                validate_feature_text(pitfall, fields, owner)
+
+
+def validate_feature_text(record, fields, owner):
+    for key in sorted(fields):
+        value = record[key]
+        if not isinstance(value, str) or not value.strip() or len(value) > 500 or "\n" in value or "\r" in value:
+            raise ValueError(f"feature {key} must be one nonempty line of at most 500 characters: {owner}")
+
+
+def feature_step(owner, step):
+    module, separator, target = step.partition("/")
+    return (module, target) if separator else (owner, step)
+
+
 def shallow_structure(root):
     names = []
     for path in sorted(root.iterdir(), key=lambda item: item.name):
@@ -375,7 +429,9 @@ def bootstrap_inventory(root):
 
 
 def bootstrap_state(root):
-    return None if contained_path(root, index_directory(root)).exists() else "missing"
+    if contained_path(root, index_directory(root)).exists():
+        return None
+    return "markdown" if contained_path(root, "AI-INDEX.md").is_file() else "missing"
 
 
 def reference_project_result(root, project_scope):
@@ -514,7 +570,10 @@ def sync_cache_index(root, *, apply=False, project_scope="current"):
     skipped = reference_project_result(root, project_scope)
     if skipped is not None:
         return skipped
-    if bootstrap_state(root):
+    state = bootstrap_state(root)
+    if state == "markdown":
+        return {"status": "skipped", "reason": "markdown_index", "payloads_deleted": False}
+    if state:
         return {"status": "approval_required", "project_root": str(root), "read_scope": "index_presence_only", "required_action": "ask_user", "blocks_project_work": True}
     folder = contained_path(root, f"{index_directory(root)}/cache")
     inventory = collect_cache_inventory(root)
@@ -553,12 +612,139 @@ def sync_cache_index(root, *, apply=False, project_scope="current"):
     return result
 
 
-def check_project(root, phase="start", changed_paths=None, *, bootstrap_approved=False, project_scope="current"):
+def read_git(root, *arguments):
+    """Local, read-only Git operations. Never accept caller-supplied revision expressions."""
+    env = {key: value for key, value in os.environ.items() if key not in {
+        "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+    }}
+    env.update(GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1")
+    command = ["git", "--no-optional-locks", "--no-replace-objects", "-c", "core.fsmonitor=false", *arguments]
+    try:
+        result = subprocess.run(command, cwd=root, env=env, capture_output=True, timeout=15, **hidden_process_options())
+    except subprocess.TimeoutExpired as error:
+        raise ValueError(f"Git index review timed out: {arguments[0]}") from error
+    if result.returncode:
+        raise ValueError(f"Git index review failed: {arguments[0]}. Check the project root and baseline or pass explicit changed paths.")
+    return result.stdout.decode("utf-8")
+
+
+def git_changes(root, phase, since, directory):
+    if not (root / ".git").exists() or Path(read_git(root, "rev-parse", "--show-toplevel").rstrip("\n")).resolve() != root:
+        raise ValueError("--git requires the exact repository root")
+    head = read_git(root, "rev-parse", "--verify", "HEAD^{commit}").strip()
+    if since is not None:
+        if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", since):
+            raise ValueError("--since requires a full commit ID")
+        read_git(root, "merge-base", "--is-ancestor", since, head)
+    elif phase == "start":
+        since = read_git(root, "log", "-1", "--format=%H", head, "--", directory).strip()
+    base = since or head
+    options = ["--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv"]
+    changes = set()
+    for output in (read_git(root, "diff", *options, base, "--"),
+                   read_git(root, "diff", "--cached", *options, base, "--"),
+                   read_git(root, "ls-files", "-z", "--others", "--exclude-standard")):
+        changes.update(name for name in output.split("\0") if name and not name.startswith("Cache/"))
+        if len(changes) > MAX_CHANGED_PATHS:
+            raise ValueError("Too many changes for one review. Use explicit --changed-path selections without --git.")
+    if read_git(root, "rev-parse", "HEAD").strip() != head:
+        raise ValueError("HEAD changed during index review. Repeat inspection.")
+    return {"head": head, "base": base, "working_tree_only": not since, "paths": sorted(changes)}
+
+
+def review_index_changes(root, directory, modules, git, affected):
+    """Compare individual module records so editing an unrelated route cannot close a gap."""
+    changed = set(git["paths"])
+    manifest = f"{directory}/index.json"
+    previous = {}
+    if manifest in changed and read_git(root, "ls-tree", "--name-only", git["base"], "--", manifest).strip():
+        old = read_git(root, "show", f"{git['base']}:{manifest}")
+        if len(old) > MAX_GUIDANCE_BYTES:
+            raise ValueError("Previous manifest exceeds the guidance limit")
+        try:
+            previous = {item["id"]: item for item in json.loads(old)["modules"]}
+        except (ValueError, KeyError, TypeError):
+            return sorted(affected)
+    return sorted(module["id"] for module in modules if module["id"] in affected and module["document"] not in changed and (manifest not in changed or previous.get(module["id"]) == module))
+
+
+def audit_anchors(root, targets):
+    """Read each selected source once, returning references and failures without source text."""
+    files = defaultdict(list)
+    for module, entry in targets:
+        files[entry["file"]].append((module, entry))
+    failures = []
+    remaining = MAX_AUDIT_BYTES
+    for relative, entries in files.items():
+        path = contained_path(root, relative)
+        try:
+            size = path.stat().st_size
+            if size > min(MAX_SOURCE_BYTES, remaining):
+                raise ValueError("source_too_large" if size > MAX_SOURCE_BYTES else "audit_budget_reached")
+            with path.open("rb") as stream:
+                data = stream.read(size + 1)
+            if len(data) != size:
+                raise ValueError("source_changed_during_review")
+            remaining -= size
+            occurrences = Counter(line.strip() for line in data.decode("utf-8").splitlines())
+        except (OSError, ValueError) as error:
+            reason = "unreadable_source" if isinstance(error, (OSError, UnicodeError)) else str(error)
+            failures.append({"file": relative, "reason": reason})
+            continue
+        for owner, entry in entries:
+            matches = occurrences[entry["anchor"]]
+            if matches != 1:
+                failures.append({"module": owner, "target": entry["id"], "file": relative, "reason": "missing_anchor" if not matches else "ambiguous_anchor"})
+    return {"selected": sum(map(len, files.values())), "files": len(files), "failures": failures}
+
+
+def review_coverage(root, modules, changed, affected, audit_all):
+    targets = {(module["id"], item["id"]): item for module in modules for item in module.get("code_targets", [])}
+    touched = {key for key, entry in targets.items() if entry["file"] in changed}
+    selected = set(targets) if audit_all else touched.copy()
+    covered, features = set(), []
+    for module in modules:
+        for feature in module.get("features", []):
+            steps = {feature_step(module["id"], step) for step in feature["steps"]}
+            covered.update(steps)
+            if audit_all or steps & touched:
+                selected.update(steps)
+                features.append({"module": module["id"], "feature": feature["id"]})
+    participants = set(affected) | {key[0] for key in selected}
+    scope = [m for m in modules if audit_all or m["id"] in participants]
+    return {
+        "scope": "all" if audit_all else "changed",
+        "modules": len(scope),
+        "module_coverage": [{"module": m["id"], "targets": len(m.get("code_targets", [])),
+                             "features": len(m.get("features", [])),
+                             "pitfalls": sum(len(f.get("pitfalls", [])) for f in m.get("features", []))} for m in scope],
+        "without_targets": [m["id"] for m in scope if not m.get("code_targets")],
+        "without_features": [m["id"] for m in scope if not m.get("features")],
+        "changed_without_target": sorted(changed - {targets[key]["file"] for key in touched}),
+        "changed_without_feature": sorted(changed - {targets[key]["file"] for key in covered}),
+        "features": features,
+        "anchors": audit_anchors(root, [(owner, targets[owner, key]) for owner, key in sorted(selected)]),
+    }
+
+
+def review_memory(root, vault, modules, files, audit_all):
+    try:
+        import project_knowledge
+        return project_knowledge.audit_sources(root, vault, modules=modules, files=files, audit_all=audit_all)
+    except (ImportError, OSError, ValueError, TypeError, KeyError) as error:
+        return {"status": "pending", "reason": type(error).__name__}
+
+
+def check_project(root, phase="start", changed_paths=None, *, bootstrap_approved=False, project_scope="current",
+                  git=False, since=None, audit_all=False, vault=None):
     root = project_root(root)
     skipped = reference_project_result(root, project_scope)
     if skipped is not None:
         return skipped
     state = bootstrap_state(root)
+    if state == "markdown":
+        return {"status": "needs_review", "project_root": str(root), "phase": phase, "index_state": state,
+                "documents": ["AI-INDEX.md"], "required_action": "review_markdown_index", "blocks_project_work": False}
     if state and not bootstrap_approved:
         return {"status": "approval_required", "project_root": str(root), "phase": phase, "index_state": state, "read_scope": "index_presence_only", "required_action": "ask_user", "blocks_project_work": True, "remind_at": "next_project_start_or_resume", "question": "This project has no AI index. May I read the necessary project guidance and create its first AI index?"}
     result = validate_index(root)
@@ -574,15 +760,43 @@ def check_project(root, phase="start", changed_paths=None, *, bootstrap_approved
         result["discovery"] = bootstrap_inventory(root)
         result.pop("compression")
     modules = manifest.get("modules", []) if isinstance(manifest, dict) else []
-    for changed in changed_paths or []:
+    if not isinstance(modules, list):
+        modules = []
+    directory = index_directory(root)
+    changes = set(changed_paths or [])
+    if state is None and (git or since is not None):
+        result["git"] = git_changes(root, phase, since, directory)
+        if not changes:
+            changes.update(result["git"]["paths"])
+    source_changes = set()
+    for changed in sorted(changes):
         relative_path(changed)
-        if changed == "AGENTS.md" or changed.startswith(index_directory(root) + "/"):
+        if changed == "AGENTS.md" or changed.startswith(directory + "/"):
             continue
+        source_changes.add(changed)
         owners = [module["id"] for module in modules if isinstance(module, dict) and isinstance(module.get("id"), str) and isinstance(module.get("sources"), list) and any(changed == source or changed.startswith(source + "/") for source in module["sources"] if isinstance(source, str))]
         result["affected_modules"].extend(owners)
         if not owners:
             result["unmapped_paths"].append(changed)
     result["affected_modules"] = sorted(set(result["affected_modules"]))
+    if result["status"] == "ready" and (source_changes or audit_all or git or since is not None):
+        affected = result["affected_modules"]
+        coverage = review_coverage(root, modules, source_changes, affected, audit_all)
+        result["coverage"] = coverage
+        if coverage["anchors"]["selected"]:
+            result["structural_check_only"] = False
+        if coverage["anchors"]["failures"]:
+            result["issues"].append("Selected targets failed live source checks. Review coverage.anchors.failures.")
+        if "git" in result:
+            gaps = review_index_changes(root, directory, modules, result["git"], affected)
+            coverage["modules_without_index_change"] = gaps
+            if gaps and phase == "end":
+                result["issues"].append("Changed modules lack a corresponding module document or manifest update: " + ", ".join(gaps))
+        if vault is not None:
+            owners = [record["module"] for record in coverage["module_coverage"]]
+            result["memory"] = review_memory(root, vault, owners, source_changes, audit_all)
+    elif vault is not None and state is None:
+        result["memory"] = {"status": "skipped", "reason": "select_changes_or_audit_all_with_valid_index"}
     if result["unmapped_paths"]:
         result["issues"].append("changed paths have no indexed owner; reconcile their responsibility before broad reading")
         if result["status"] != "missing":
@@ -597,7 +811,7 @@ def check_project(root, phase="start", changed_paths=None, *, bootstrap_approved
     return result
 
 
-def route_module(root, identifier=None, target=None, context_lines=12, *, project_scope="current"):
+def route_module(root, identifier=None, target=None, context_lines=12, *, project_scope="current", feature=None):
     root = project_root(root)
     skipped = reference_project_result(root, project_scope)
     if skipped is not None:
@@ -609,6 +823,8 @@ def route_module(root, identifier=None, target=None, context_lines=12, *, projec
     if result["status"] != "ready":
         return result
     if identifier is None:
+        if feature is not None:
+            return {"status": "needs_review", "issues": ["--feature requires --module"]}
         if target is not None:
             return {"status": "needs_review", "structural_check_only": True, "issues": ["--target requires --module; select a module from the route menu first"]}
         return {"status": "ready", "structural_check_only": True, "modules": [{key: module[key] for key in ("id", "summary", "document")} for module in manifest["modules"]]}
@@ -619,14 +835,35 @@ def route_module(root, identifier=None, target=None, context_lines=12, *, projec
     dependencies = [{"module": dependency["module"], "reason": dependency["reason"], "document": modules[dependency["module"]]["document"]} for dependency in module.get("dependencies", [])]
     result = {"status": "ready", "structural_check_only": True, "module": identifier, "summary": module["summary"], "document": module["document"], "sources": module["sources"], "dependencies": dependencies}
     entries = module.get("code_targets", [])
+    if feature is not None:
+        selected = next((item for item in module.get("features", []) if item["id"] == feature), None)
+        if selected is None or target is not None:
+            return {**result, "status": "needs_review", "issues": ["Select one known feature without --target."]}
+        steps = []
+        for step in selected["steps"]:
+            owner, step_id = feature_step(identifier, step)
+            entry = next(item for item in modules[owner]["code_targets"] if item["id"] == step_id)
+            steps.append((owner, entry))
+        audit = audit_anchors(root, steps)
+        result.update({"structural_check_only": False, "anchors": audit, "steps": [{"module": owner, "target": item["id"], "file": item["file"], "symbol": item["symbol"]} for owner, item in steps]})
+        if audit["failures"]:
+            return {**result, "status": "needs_review", "issues": ["Repair the selected steps before relying on this feature."]}
+        return {**result, "feature": selected}
     if target is None:
         result["code_targets"] = [{key: entry[key] for key in ("id", "file", "symbol", "summary")} for entry in entries]
+        if module.get("features"):
+            result["features"] = [{"id": item["id"], "action": item["action"]} for item in module["features"]]
         return result
     if isinstance(context_lines, bool) or not isinstance(context_lines, int) or not 0 <= context_lines <= 40:
         raise ValueError("context_lines must be between 0 and 40")
     selected = next((entry for entry in entries if entry["id"] == target), None)
     if selected is None:
         return {**result, "status": "needs_review", "issues": [f"unknown code target: {identifier}/{target}; search only the likely module and repair the route"]}
+    features = [{"module": owner, "feature": item["id"], "action": item["action"]}
+                for owner, record in modules.items() for item in record.get("features", [])
+                if any(feature_step(owner, step) == (identifier, target) for step in item["steps"])]
+    if features:
+        result["features"] = features
     path = contained_path(root, selected["file"])
     if path.stat().st_size > MAX_SOURCE_BYTES:
         return {**result, "status": "needs_review", "issues": ["selected source exceeds bounded read; use a scoped symbol tool"], "target": selected}
@@ -654,7 +891,10 @@ def route_module(root, identifier=None, target=None, context_lines=12, *, projec
 def prepare_plan(root, plan):
     if not isinstance(plan, dict) or plan.get("schema_version") != 1 or plan.get("project_root") != str(root):
         raise ValueError("plan must bind schema_version 1 to the exact project_root")
-    if bootstrap_state(root) and plan.get("bootstrap_approved") is not True:
+    state = bootstrap_state(root)
+    if state == "markdown":
+        raise ValueError("Maintain the existing AI-INDEX.md in place")
+    if state and plan.get("bootstrap_approved") is not True:
         raise ValueError("initial AI index creation requires explicit user approval; set bootstrap_approved only after the user agrees")
     evidence, files = plan.get("evidence"), plan.get("files")
     if not isinstance(evidence, dict) or not isinstance(files, list) or not files:
@@ -788,10 +1028,15 @@ def main():
         if name == "inspect":
             command.add_argument("--phase", choices=("start", "end"), default="start")
             command.add_argument("--changed-path", action="append", default=[])
+            command.add_argument("--git", action="store_true", help="Compare local changes with the last index commit at startup or HEAD at finish")
+            command.add_argument("--since", help="Include committed work since this full ancestor commit ID and local changes")
+            command.add_argument("--audit-all", action="store_true", help="Resolve all declared targets without returning source excerpts")
+            command.add_argument("--vault", type=Path, help="Check matching source evidence in an existing Obsidian vault")
         if name in {"inspect", "check"}:
             command.add_argument("--allow-bootstrap", action="store_true", help="Read bootstrap context only after explicit user approval")
         if name == "route":
             command.add_argument("--module", help="Select a module; omit to list the compact module menu")
+            command.add_argument("--feature", help="Resolve one feature, its ordered steps, safeguards and checks")
             command.add_argument("--target", help="Read one indexed method or key-line anchor; related sources remain unopened")
             command.add_argument("--context-lines", type=int, default=12, help="Lines around the unique anchor, from 0 to 40")
         elif name == "apply":
@@ -808,11 +1053,11 @@ def main():
             return 0
         match args.command:
             case "inspect":
-                result = check_project(root, args.phase, args.changed_path, bootstrap_approved=args.allow_bootstrap)
+                result = check_project(root, args.phase, args.changed_path, bootstrap_approved=args.allow_bootstrap, git=args.git, since=args.since, audit_all=args.audit_all, vault=args.vault)
             case "check":
                 result = check_project(root, bootstrap_approved=args.allow_bootstrap)
             case "route":
-                result = route_module(root, args.module, args.target, args.context_lines)
+                result = route_module(root, args.module, args.target, args.context_lines, feature=args.feature)
             case "apply":
                 validate_task_directory(args.plan.parent, root)
                 reject_links(args.plan)

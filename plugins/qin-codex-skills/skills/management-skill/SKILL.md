@@ -17,6 +17,8 @@ Compare a request the Skill should handle with a similar request owned elsewhere
 
 ### Automatic project AI index
 
+Apply [feature maintenance](references/project-ai-index.md#maintain-feature-routes) to each changed operation. Inspect Git changes at startup, update the affected module and feature as each change lands, then check the complete range from the starting commit. Resolve actual anchors, preventive checks and matching Obsidian evidence before delivery. A request to improve the AI-index mechanism belongs here. Treat other projects as references unless the user asks to change them.
+
 At start/resume and finish, use [the project AI-index function](references/project-ai-index.md) for the current project. Update its index for every project change. Only an explicit change of main project selects a new project. Reference lookups skip prompts and maintenance. Pass `--project-scope reference` if invoking the helper there. Ask for consent before reading rules for and creating a first index. Repair or expand any existing index within editable scope without another creation question.
 
 Use the project-local `skills/ai-index` owner by default. Migrate `.agents/skills/ai-index` safely within authorized scope unless the user selects another location. Keep it out of global installs and plugins. Use `scripts/project_ai_index.py` to validate routes and apply reviewed, source-bound changes.

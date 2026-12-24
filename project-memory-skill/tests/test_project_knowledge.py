@@ -65,6 +65,23 @@ class ProjectKnowledgeTests(unittest.TestCase):
     def read(self, **kwargs):
         return knowledge.recall(self.project, self.vault, **kwargs)
 
+    def test_index_audit_reports_freshness_without_replaying_memory(self):
+        self.write([self.method(), self.method(file="src/second.py", module="worker", summary="Private detail")])
+        history = self.vault / "AI Memory/events.jsonl"
+        history_before = history.read_bytes()
+        source = self.project / "src/second.py"
+        source.write_text("def changed(): pass\n", encoding="utf-8")
+        selected = knowledge.audit_sources(self.project, self.vault, modules=[], files=["src/second.py"])
+        self.assertEqual(selected["status"], "needs_review")
+        self.assertEqual([row["reason"] for row in selected["scopes"]], ["source_changed"])
+        self.assertNotIn("Private detail", json.dumps(selected))
+        self.assertFalse(selected["history_loaded"])
+        self.assertEqual(knowledge.audit_sources(self.project, self.vault, modules=["engine"], files=[])["status"], "ready")
+        source.unlink()
+        audit = knowledge.audit_sources(self.project, self.vault, modules=[], files=[], audit_all=True)
+        self.assertEqual({row["reason"] for row in audit["scopes"]}, {"source_hashes_match", "source_missing"})
+        self.assertEqual(history.read_bytes(), history_before)
+
     def test_guarded_update_rejects_changed_index_without_overwriting_either_view(self):
         self.write([self.method()])
         index = self.vault / "Projects/ExampleProject/Memory.json"

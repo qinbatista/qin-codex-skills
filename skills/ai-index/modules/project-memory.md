@@ -13,3 +13,7 @@ Recall follows project → task → underlying logic. `project_knowledge.py logi
 [Memory-use evidence](../../../project-memory-skill/references/project-knowledge.md#report-memory-used) comes from applied recall results. The final report shows the exact owner, available scope levels, recall identifiers and the contribution to the task. Report closeout writes independently.
 
 Tests stay in `project-memory-skill/tests/`, tracked by the [testing Skill](../../../.agents/skills/testing-skill/SKILL.md). Workflow owns resource audits; Management owns index updates and signals [scoped memory synthesis](../../../project-memory-skill/references/project-knowledge.md#ai-index-triggered-synthesis). Close those branches inline without authorizing unrelated execution.
+
+## Check current evidence
+
+Use the `source-review` route for [audit_sources](../../../project-memory-skill/scripts/project_knowledge.py) and the `save-outcome` route for [closeout](../../../project-memory-skill/scripts/ending_memory.py). The audit reports evidence identity separately from earlier test status. Protected, missing or mismatched scopes cannot supply current facts. Use the [changed and removed source case](../../../project-memory-skill/tests/test_project_knowledge.py) when changing this boundary. Keep independently verified scopes separate when snapshotting files.

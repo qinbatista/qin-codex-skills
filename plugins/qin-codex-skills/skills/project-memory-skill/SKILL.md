@@ -41,6 +41,8 @@ For a verified move or second-machine checkout, use [`project_knowledge.py regis
 
 ## Inline guidance, memory and resource closure
 
+Use the current project’s [feature maintenance](../management-skill/references/project-ai-index.md#maintain-feature-routes) results to select scopes for recall. Keep the repeatable safeguard and regression check in the affected feature. Store dated symptoms, cause, failed approaches, correction, evidence and remaining risk in the exact Obsidian scope. Refresh stale claims only after rechecking the affected behavior.
+
 Finish current-project guidance, memory and resources quietly in the originating chat. Handle routine authorized housekeeping directly. Leave any action needing authorization, elevation or an unavailable API pending and report the reason. Keep closeout in this chat without creating Ending tasks, automations or workers. Codex chats, sessions and databases remain user-managed, including when verifying a repair.
 
 Before delivery and at closeout, run Management's current-project inspection with changed paths. For every project change, update and read back relevant index routes, docs or metadata even when memory has no new facts. Reconcile root guidance as needed and refresh the bounded Cache inventory after cleanup. Honor first-bootstrap consent, unrelated edits, read-only limits and reference-only scope. Report specific pending work.

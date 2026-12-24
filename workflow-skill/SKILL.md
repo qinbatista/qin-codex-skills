@@ -122,6 +122,8 @@ Standing authorization covers immediate Git delivery of every in-scope local cha
 
 ## Execute
 
+For an existing project index, apply [feature maintenance](../management-skill/references/project-ai-index.md#maintain-feature-routes). Carry the starting commit across implementation and immediate commits. Check each affected module before committing and verify the full task range at closeout.
+
 At start/resume, run [the AI-index gate](../management-skill/references/project-ai-index.md) for the current project before discovery. Obtain first-bootstrap consent when needed. Reference lookups skip their gate and maintenance. Recall exact project/module/file/symbol context through [Project Memory](../project-memory-skill/SKILL.md) and skip absent entries.
 
 Follow [immediate commit and push](#immediate-commit-and-push) for every saved unit. Fetch and integrate the permitted upstream before new edits and before each push. Apply [linear updates](#linear-local-updates) to manual pulls, background source checks, Skill updates and delivery. If integration needs a clean tree, set aside only task-owned paths and restore their index state. Reconcile both intents and rerun affected checks after integration. [Resolve conflicts](#resolve-integration-conflicts) in the same task.

@@ -504,6 +504,28 @@ def _freshness(entry, root, source_cache=None):
     return "current", "source_hashes_match"
 
 
+def audit_sources(project_root, vault, *, modules, files, audit_all=False):
+    """Report exact-owner freshness pointers without returning claims or past events."""
+    root = Path(project_root).resolve()
+    state = load_knowledge(root, vault)
+    if not state["entries"]:
+        return {"status": "skipped", "reason": "current_index_missing_or_empty"}
+    paths = set(files)
+    entries = [entry for entry in state["entries"] if entry["status"] == "current" and
+               (audit_all or entry["module"] in modules or entry["file"] in paths or paths.intersection(entry["source_hashes"]))]
+    if not entries:
+        return {"status": "skipped", "reason": "no_matching_scope"}
+    sources = {path for entry in entries for path in entry["source_hashes"]}
+    if len(entries) > MAX_SYNTHESIS_ENTRIES or len(sources) > MAX_SYNTHESIS_SOURCES:
+        return {"status": "pending", "reason": "select_fewer_memory_scopes", "entries": len(entries), "sources": len(sources)}
+    cache, pointers = {}, []
+    for entry in entries:
+        freshness, reason = _freshness(entry, root, cache)
+        pointers.append({"id": entry["id"], "module": entry["module"], "freshness": freshness, "reason": reason, "verification_status": entry["verification_status"]})
+    return {"status": "needs_review" if any(row["freshness"] != "current" for row in pointers) else "ready",
+            "scopes": pointers, "history_loaded": False}
+
+
 def synthesis_context(project_root, state, *, entry_ids=None, source_cache=None):
     """Select bounded, exact-owner inputs without promoting excluded claims."""
     root = Path(project_root).resolve()

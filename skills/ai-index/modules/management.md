@@ -31,3 +31,9 @@ The `installer-closeout-merge`, `installer-closeout-status` and `installer-close
 Installer lock recovery distinguishes a lock that disappeared during release from an existing unsafe entry. Use the `installer-lock-observation` target and exercise the concurrent wait and disappearing directory cases when changing it.
 
 Cache inventory uses the registered run's relative path after checking native project identity. Case aliases of the same project share the inventory, and duplicate run records surface a review issue.
+
+## Maintain features
+
+Follow the [maintenance contract](../../../management-skill/references/project-ai-index.md#maintain-feature-routes) for changed behavior and reported omissions. Use the `project-changes` feature for missed Git updates, `feature-lookup` for live target checks, `memory-check` for scope pointers and `apply-guidance` for guarded writes. A plain structural pass cannot rule out a removed function.
+
+The [index tests](../../../management-skill/tests/test_project_ai_index.py) include a local Git project with a missed commit, a dependency with duplicate anchors and a Markdown-only owner. The [capability catalog](../../../management-skill/assets/global-skill-capability-catalog.json) runs full source resolution for this pack at release. Keep the startup template and installed instructions in step without overwriting user routing.

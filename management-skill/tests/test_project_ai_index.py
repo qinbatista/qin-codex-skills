@@ -422,6 +422,124 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn("between 0 and 40", json.loads(result.stdout)["reason"])
 
+    def indexed_feature(self):
+        self.bootstrap()
+        manifest = self.manifest()
+        api, assets = manifest["modules"]
+        api["code_targets"] = [{"id": "request", "file": "src/api.py", "symbol": "request",
+                                "anchor": "def request():", "summary": "Accept a request."}]
+        assets["code_targets"] = [{"id": "source", "file": "assets/original.txt", "symbol": "original",
+                                   "anchor": "source asset", "summary": "Read the selected asset."}]
+        api["features"] = [{"id": "submit", "action": "Submit a request.", "steps": ["request", "assets/source"],
+                            "result": "The original stays intact.", "verify": "Read the source after submitting twice.",
+                            "pitfalls": [{"symptom": "The second response differs.", "cause": "Mutated input.",
+                                          "guard": "Copy before editing.", "check": "Compare both responses."}]}]
+        self.write(INDEX.MANIFEST_PATH, json.dumps(manifest))
+        return manifest
+
+    def test_feature_route_resolves_dependency_and_withholds_stale_claims(self):
+        manifest = self.indexed_feature()
+        menu = json.loads(self.cli("route", "--module", "api").stdout)
+        self.assertEqual(menu["features"], [{"id": "submit", "action": "Submit a request."}])
+        arguments = ("route", "--module", "api", "--feature", "submit")
+        route = json.loads(self.cli(*arguments).stdout)
+        self.assertEqual(route["feature"], manifest["modules"][0]["features"][0])
+        reverse = json.loads(self.cli("route", "--module", "assets", "--target", "source").stdout)
+        self.assertEqual(reverse["features"][0]["feature"], "submit")
+        self.assertEqual([step["symbol"] for step in route["steps"]], ["request", "original"])
+        self.assertNotIn("def request", json.dumps(route))
+        for args in [("route", "--feature", "submit"), (*arguments, "--target", "request"), (*arguments[:-1], "unknown")]:
+            self.assertEqual(self.cli(*args).returncode, 2)
+        self.write("assets/original.txt", "source asset\nsource asset\n")
+        self.assertEqual(self.cli("check").returncode, 0)
+        blocked = json.loads(self.cli(*arguments).stdout)
+        self.assertNotIn("feature", blocked)
+        self.assertEqual(blocked["anchors"]["failures"][0]["reason"], "ambiguous_anchor")
+        review = json.loads(self.cli("inspect", "--phase", "end", "--changed-path", "src/api.py").stdout)
+        self.assertEqual(review["status"], "needs_review")
+        self.assertEqual(review["coverage"]["anchors"]["selected"], 2)
+        self.assertEqual(review["coverage"]["features"], [{"module": "api", "feature": "submit"}])
+        self.write("src/api.py", "def renamed():\n    pass\n")
+        audit = json.loads(self.cli("inspect", "--audit-all").stdout)
+        self.assertEqual({f["reason"] for f in audit["coverage"]["anchors"]["failures"]}, {"missing_anchor", "ambiguous_anchor"})
+        self.assertNotIn("def renamed", json.dumps(audit))
+
+    def test_invalid_features_do_not_replace_the_live_index(self):
+        manifest = self.indexed_feature()
+        owner = manifest["modules"][0]
+        feature = owner["features"][0]
+        before = INDEX.file_hash(self.project / INDEX.MANIFEST_PATH)
+        for override in [{"steps": []}, {"steps": ["assets/source"]}, {"steps": ["request", "missing"]},
+                         {"verify": ""}, {"pitfalls": [{"symptom": "Stale"}]}, {"result": "x" * 501}]:
+            owner["features"] = [{**feature, **override}]
+            plan = self.plan()
+            plan["files"] = [{"path": INDEX.MANIFEST_PATH, "expected_sha256": before, "content": json.dumps(manifest)}]
+            self.assertEqual(INDEX.apply_plan(self.project, plan, self.work)["status"], "pending", override)
+            self.assertEqual(INDEX.file_hash(self.project / INDEX.MANIFEST_PATH), before)
+        owner["features"] = [feature]
+        owner["dependencies"] = []
+        self.write(INDEX.MANIFEST_PATH, json.dumps(manifest))
+        self.assertEqual(self.cli("check").returncode, 2)
+
+    def test_git_review_catches_missed_commit_and_unrelated_index_edits(self):
+        manifest = self.indexed_feature()
+
+        def git(*args):
+            command = ["git", "-c", "user.name=Index Test", "-c", "user.email=index@example.invalid", "-c", "commit.gpgsign=false", *args]
+            return subprocess.run(command, cwd=self.project, check=True, text=True, capture_output=True, timeout=15, **hidden_process_options()).stdout.strip()
+
+        git("init", "-q")
+        git("add", ".")
+        git("commit", "-qm", "Index the request")
+        base = git("rev-parse", "HEAD")
+        self.write("src/api.py", "def request():\n    return 'changed'\n")
+        git("commit", "-qam", "Change the result without updating the index")
+        self.write("assets/new file.txt", "new asset")
+        self.write("assets/original.txt", "# note\nsource asset\n")
+        git("add", "assets/original.txt")
+        before = git("status", "--porcelain")
+        startup = json.loads(self.cli("inspect", "--git").stdout)
+        self.assertEqual(startup["git"]["base"], base)
+        self.assertEqual(startup["coverage"]["changed_without_target"], ["assets/new file.txt"])
+        self.assertEqual(startup["coverage"]["modules_without_index_change"], ["api", "assets"])
+        self.assertEqual(git("status", "--porcelain"), before)
+        manifest["modules"][1]["summary"] = "New asset contract."
+        self.write(INDEX.MANIFEST_PATH, json.dumps(manifest))
+        end = ("inspect", "--phase", "end", "--since", base)
+        self.assertEqual(json.loads(self.cli(*end).stdout)["coverage"]["modules_without_index_change"], ["api"])
+        self.assertEqual(self.cli(*end).returncode, 2)
+        self.write(manifest["modules"][0]["document"], "# API\nRead the changed response field.\n")
+        final = json.loads(self.cli(*end).stdout)
+        self.assertEqual(final["status"], "ready", final)
+        self.assertEqual(final["coverage"]["modules_without_index_change"], [])
+        self.assertEqual(self.cli("inspect", "--since", "HEAD").returncode, 2)
+
+    def test_audit_scope_consent_and_markdown_only_owner(self):
+        args = ("inspect", "--git", "--audit-all", "--vault", str(self.base / "missing"))
+        self.assertEqual(json.loads(self.cli(*args).stdout)["status"], "approval_required")
+        self.assertEqual(json.loads(self.cli(*args, "--project-scope", "reference").stdout)["status"], "skipped")
+        f = self.write("AI-INDEX.md", "# Existing routes\n")
+        self.assertEqual(json.loads(self.cli(*args).stdout)["required_action"], "review_markdown_index")
+        self.assertEqual(json.loads(self.cli("cache", "--apply").stdout)["status"], "skipped")
+        self.assertEqual(INDEX.apply_plan(self.project, self.plan(), self.work)["status"], "pending")
+        self.assertEqual(f.read_text(), "# Existing routes\n")
+        self.assertFalse((self.project / INDEX.INDEX_DIRECTORY).exists())
+        self.assertFalse((self.base / "missing").exists())
+
+    def test_audit_keeps_memory_status_separate_and_checks_only_selected_sources(self):
+        self.indexed_feature()
+        self.write("assets/extra.txt", "new")
+        (self.project / "src/api.py").write_bytes(b"\xff")
+        missing = self.base / "missing"
+        result = json.loads(self.cli("inspect", "--changed-path", "assets/extra.txt", "--vault", str(missing)).stdout)
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual(result["memory"]["status"], "pending")
+        self.assertEqual(result["coverage"]["anchors"]["selected"], 0)
+        self.assertEqual(result["coverage"]["changed_without_feature"], ["assets/extra.txt"])
+        self.assertFalse(missing.exists())
+        all_routes = json.loads(self.cli("inspect", "--audit-all").stdout)
+        self.assertEqual(all_routes["coverage"]["anchors"]["failures"][0]["reason"], "unreadable_source")
+
     def test_code_target_metadata_rejects_unsafe_ownership_and_relations(self):
         self.bootstrap()
         entry = {"id": "request", "file": "src/api.py", "symbol": "request", "anchor": "def request():", "summary": "Accept a request."}

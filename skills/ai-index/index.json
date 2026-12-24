@@ -20,6 +20,36 @@
           "module": "management",
           "reason": "Project start/finish needs the shared AI-index inspection and guarded update helper."
         }
+      ],
+      "code_targets": [
+        {
+          "id": "action",
+          "file": "task-analyze-skill/SKILL.md",
+          "symbol": "Complete action requests",
+          "anchor": "## Complete action requests",
+          "summary": "Separate a question from a request for implementation and delivery."
+        }
+      ],
+      "features": [
+        {
+          "id": "scope",
+          "action": "Identify the requested outcome and actual project.",
+          "steps": [
+            "action",
+            "management/index-scope",
+            "management/index-startup"
+          ],
+          "result": "Only the editable owner enters maintenance.",
+          "verify": "Compare a change request with a reference lookup and an unindexed current project.",
+          "pitfalls": [
+            {
+              "symptom": "A lookup asks to create an index.",
+              "cause": "The consulted repository was treated as the main project.",
+              "guard": "Classify the scope before discovery.",
+              "check": "The reference CLI case must skip even with a missing index."
+            }
+          ]
+        }
       ]
     },
     {
@@ -198,7 +228,7 @@
           "id": "cache-producer-scope",
           "file": "workflow-skill/scripts/task_artifact_paths.py",
           "symbol": "task_artifact_scope",
-          "anchor": "def task_artifact_scope(project_root, task_id, *, borrowed_root=None):",
+          "anchor": "def task_artifact_scope(project_root, task_id, *, borrowed_root=None, cleanup_budget_seconds=10):",
           "summary": "Close an owned registered run on every exit, preserve borrowed owners and surface closure failures without hiding the original error."
         },
         {
@@ -271,6 +301,44 @@
           "anchor": "def run_task_command(project_root, task_id, command):",
           "summary": "Launch a disposable CLI with its cwd and caches inside its registered run, propagate its exit status and verify closure."
         }
+      ],
+      "features": [
+        {
+          "id": "scratch",
+          "action": "Run a temporary producer and release its working files.",
+          "steps": [
+            "cache-producer-scope",
+            "artifact-allocation",
+            "cache-project-checkpoint"
+          ],
+          "result": "The owner releases its own run after handoff.",
+          "verify": "Check payload and registration absence and retain a borrowed run.",
+          "pitfalls": [
+            {
+              "symptom": "A nested command deletes its caller’s output.",
+              "cause": "The command mistakes a borrowed run for a new allocation.",
+              "guard": "Keep the original owner and pass the borrowed root.",
+              "check": "Exercise success and failure with a borrowed directory."
+            }
+          ]
+        },
+        {
+          "id": "delivery",
+          "action": "Deliver a verified change to its configured branch.",
+          "steps": [
+            "linear-delivery"
+          ],
+          "result": "The reviewed range is linear and its tip matches the remote ref.",
+          "verify": "Compare the full remote ref with local HEAD after push.",
+          "pitfalls": [
+            {
+              "symptom": "A merge is hidden behind a single-parent tip.",
+              "cause": "Only the last commit was inspected.",
+              "guard": "Check every commit in the outgoing range.",
+              "check": "Reject a history containing a merge followed by a regular commit."
+            }
+          ]
+        }
       ]
     },
     {
@@ -305,6 +373,18 @@
           "anchor": "def git_added_lines(path, reference):",
           "summary": "Resolve actual changed lines for source checkers."
         }
+      ],
+      "features": [
+        {
+          "id": "python-review",
+          "action": "Review added Python lines in the selected worktree.",
+          "steps": [
+            "guard-git-scope",
+            "python-rule-guard"
+          ],
+          "result": "The guard attributes findings to changed source lines.",
+          "verify": "Compare one prohibited construct with a valid adjacent pattern and an untouched file."
+        }
       ]
     },
     {
@@ -322,6 +402,42 @@
         {
           "module": "workflow",
           "reason": "Evidence files and tool surfaces use task-bound resource ownership."
+        }
+      ],
+      "code_targets": [
+        {
+          "id": "evidence",
+          "file": "verify-skill/SKILL.md",
+          "symbol": "Bind evidence to the actual target",
+          "anchor": "## Bind evidence to the actual target",
+          "summary": "Choose an observation that changes when the fix is absent."
+        },
+        {
+          "id": "finish",
+          "file": "verify-skill/SKILL.md",
+          "symbol": "Finish",
+          "anchor": "## Finish",
+          "summary": "Compare observed behavior to acceptance and identify remaining evidence limits."
+        }
+      ],
+      "features": [
+        {
+          "id": "acceptance",
+          "action": "Verify the affected operation against its real consumer.",
+          "steps": [
+            "evidence",
+            "finish"
+          ],
+          "result": "Report the observed result and any untested boundary.",
+          "verify": "Run the expected case and a case that exposes the defect.",
+          "pitfalls": [
+            {
+              "symptom": "A passing test describes the wrong installation.",
+              "cause": "The test used another checkout or version.",
+              "guard": "Bind the operation to the loaded artifact and its source.",
+              "check": "Read the selected consumer back after delivery."
+            }
+          ]
         }
       ]
     },
@@ -353,6 +469,26 @@
           "symbol": "PromptContractTests.test_skill_reporting_is_reachable_from_always_loaded_and_skill_entries",
           "anchor": "def test_skill_reporting_is_reachable_from_always_loaded_and_skill_entries(self):",
           "summary": "Check the reporting links from Workflow and the global guidance template to Task Analyze."
+        },
+        {
+          "id": "prompt-design",
+          "file": "prompt-skill/SKILL.md",
+          "symbol": "Design",
+          "anchor": "## Design",
+          "summary": "Define the requested outcome, authoritative inputs and acceptance contract."
+        }
+      ],
+      "features": [
+        {
+          "id": "action-contract",
+          "action": "Review an instruction that requires completion.",
+          "steps": [
+            "prompt-design",
+            "action-completion-contract",
+            "completion-entry-points"
+          ],
+          "result": "The working entry retains recovery, user decisions and delivery expectations.",
+          "verify": "Run the prompt contract cases against the actual entry and its references."
         }
       ]
     },
@@ -416,6 +552,26 @@
           "anchor": "def evaluate_scorecard(",
           "summary": "Unblind grades and probes, enforce pre-registered prune rules, flag leaks and unopened docs, and group recurring failures."
         }
+      ],
+      "features": [
+        {
+          "id": "command-review",
+          "action": "Check commands documented in a Skill.",
+          "steps": [
+            "skill-command-paths",
+            "validate-script-cache"
+          ],
+          "result": "Paths resolve under the appropriate owner with test support isolated.",
+          "verify": "Exercise quoted paths, variables and a missing script.",
+          "pitfalls": [
+            {
+              "symptom": "A valid example appears broken.",
+              "cause": "A Skill-relative variable was read as a literal folder.",
+              "guard": "Resolve known variables against the owning Skill.",
+              "check": "Compare a resolvable example with a genuinely missing path."
+            }
+          ]
+        }
       ]
     },
     {
@@ -456,6 +612,88 @@
           "symbol": "prepare_launch",
           "anchor": "def prepare_launch(completed, *, project_root, memory_available, previous=None, resource_audit=True, native_delete_available=False, project_index=None, explicit_user_request=False):",
           "summary": "Default inline closure with user-managed sessions; native availability never supplies conversation creation/deletion authorization."
+        },
+        {
+          "id": "memory-freshness",
+          "file": "project-memory-skill/scripts/project_knowledge.py",
+          "symbol": "_freshness",
+          "anchor": "def _freshness(entry, root, source_cache=None):",
+          "summary": "Check exact supporting files before allowing current recall."
+        },
+        {
+          "id": "memory-audit",
+          "file": "project-memory-skill/scripts/project_knowledge.py",
+          "symbol": "audit_sources",
+          "anchor": "def audit_sources(project_root, vault, *, modules, files, audit_all=False):",
+          "summary": "Select exact project scopes for AI-index review. Return IDs and freshness, withholding prose and history."
+        },
+        {
+          "id": "memory-recall",
+          "file": "project-memory-skill/scripts/project_knowledge.py",
+          "symbol": "recall",
+          "anchor": "def recall(project_root, vault, *, module=\"\", files=None, symbols=None, query=\"\", limit=5, include_project_context=False):",
+          "summary": "Read eligible knowledge for the requested scope and keep stale facts separate."
+        },
+        {
+          "id": "memory-synthesis",
+          "file": "project-memory-skill/scripts/project_knowledge.py",
+          "symbol": "synthesis_context",
+          "anchor": "def synthesis_context(project_root, state, *, entry_ids=None, source_cache=None):",
+          "summary": "Select eligible supporting IDs within the source and entry limits."
+        },
+        {
+          "id": "memory-write",
+          "file": "project-memory-skill/scripts/ending_memory.py",
+          "symbol": "closeout",
+          "anchor": "def closeout(payload, *, project_root, store=None, vault=None):",
+          "summary": "Save current facts and the event under the project owner and verify the resulting state."
+        },
+        {
+          "id": "audit-evidence-test",
+          "file": "project-memory-skill/tests/test_project_knowledge.py",
+          "symbol": "ProjectKnowledgeTests.test_index_audit_reports_freshness_without_replaying_memory",
+          "anchor": "def test_index_audit_reports_freshness_without_replaying_memory(self):",
+          "summary": "Change and remove a source to verify memory status without exposing or rewriting historical details."
+        }
+      ],
+      "features": [
+        {
+          "id": "source-review",
+          "action": "Decide whether previous project knowledge can inform this change.",
+          "steps": [
+            "memory-audit",
+            "memory-freshness",
+            "memory-recall"
+          ],
+          "result": "Only eligible current records inform implementation. Stale records remain pointers.",
+          "verify": "Change one bound file, remove a second source and check current, stale and missing cases.",
+          "pitfalls": [
+            {
+              "symptom": "An unrelated edit hides a valid fix.",
+              "cause": "One shared snapshot covers unrelated entries.",
+              "guard": "Capture only the sources each claim relies on after rechecking it.",
+              "check": "Change a different module and verify that the original scoped recall still works."
+            }
+          ]
+        },
+        {
+          "id": "save-outcome",
+          "action": "Retain a verified correction for the next task.",
+          "steps": [
+            "memory-write",
+            "memory-synthesis",
+            "memory-recall"
+          ],
+          "result": "History preserves prior outcomes and scoped recall finds the current decision.",
+          "verify": "Check event identity, source freshness and the exact module, file and symbol.",
+          "pitfalls": [
+            {
+              "symptom": "A project summary disappears after an edit.",
+              "cause": "A contributing scope now has stale evidence.",
+              "guard": "Reverify the changed claim and synthesize only eligible records.",
+              "check": "Read back synthesis status and scoped recall separately."
+            }
+          ]
         }
       ]
     },
@@ -482,6 +720,34 @@
           "symbol": "publish",
           "anchor": "def publish(project, package):",
           "summary": "Refresh the generated marketplace on master in a single fast-forward when the source commit is still current."
+        },
+        {
+          "id": "prepare-native",
+          "file": ".github/actions/publish-plugin/publish.py",
+          "symbol": "prepare",
+          "anchor": "def prepare(project, name):",
+          "summary": "Stage generated native files against the selected Git tree before the source commit."
+        }
+      ],
+      "features": [
+        {
+          "id": "publish",
+          "action": "Ship selected Skills to the native marketplace.",
+          "steps": [
+            "prepare-native",
+            "build-plugin-package",
+            "publish-plugin-package"
+          ],
+          "result": "The source and generated plugin share a verified revision.",
+          "verify": "Compare packaged files to the selected source and confirm local-only indexes and tests are excluded.",
+          "pitfalls": [
+            {
+              "symptom": "Source is current but installed behavior is old.",
+              "cause": "The observed consumer loads a different version or package.",
+              "guard": "Identify the installed layout and compare both payloads.",
+              "check": "Read back source, native marketplace and grouped installation independently."
+            }
+          ]
         }
       ]
     },
@@ -541,8 +807,8 @@
           "id": "index-route",
           "file": "management-skill/scripts/project_ai_index.py",
           "symbol": "route_module",
-          "anchor": "def route_module(root, identifier=None, target=None, context_lines=12, *, project_scope=\"current\"):",
-          "summary": "Select a module menu or resolve one unique code anchor from bounded current source; return necessary relationship pointers without loading them."
+          "anchor": "def route_module(root, identifier=None, target=None, context_lines=12, *, project_scope=\"current\", feature=None):",
+          "summary": "Resolve a module, an ordered feature or one bounded source excerpt. Withhold the feature when a step is stale."
         },
         {
           "id": "index-validation",
@@ -618,8 +884,8 @@
           "id": "index-startup",
           "file": "management-skill/scripts/project_ai_index.py",
           "symbol": "check_project",
-          "anchor": "def check_project(root, phase=\"start\", changed_paths=None, *, bootstrap_approved=False, project_scope=\"current\"):",
-          "summary": "Gate only the current task project; reference scope skips before index reads and prompts, while current missing indexes require first-bootstrap consent."
+          "anchor": "def check_project(root, phase=\"start\", changed_paths=None, *, bootstrap_approved=False, project_scope=\"current\",",
+          "summary": "Check the exact project at start, after changes and at finish. Keep index, evidence and Cache status separate."
         },
         {
           "id": "index-repair-test",
@@ -788,6 +1054,143 @@
           "symbol": "SyncGlobalSkillsReadmeTest.test_closeout_only_real_cli_replaces_legacy_rule_and_restores_exact_guidance",
           "anchor": "def test_closeout_only_real_cli_replaces_legacy_rule_and_restores_exact_guidance(self):",
           "summary": "Execute the real closeout-only CLI against old visible Ending guidance, preserving personal rules, routing, idempotence and exact restore bytes."
+        },
+        {
+          "id": "index-git",
+          "file": "management-skill/scripts/project_ai_index.py",
+          "symbol": "git_changes",
+          "anchor": "def git_changes(root, phase, since, directory):",
+          "summary": "Find work missed since the index commit or task baseline, including staged, working and new files."
+        },
+        {
+          "id": "index-delta",
+          "file": "management-skill/scripts/project_ai_index.py",
+          "symbol": "review_index_changes",
+          "anchor": "def review_index_changes(root, directory, modules, git, affected):",
+          "summary": "Compare the changed module record or document with the selected Git baseline."
+        },
+        {
+          "id": "index-features",
+          "file": "management-skill/scripts/project_ai_index.py",
+          "symbol": "validate_features",
+          "anchor": "def validate_features(modules):",
+          "summary": "Bind each action to local and declared dependency steps, an outcome, verification and optional known pitfalls."
+        },
+        {
+          "id": "index-coverage",
+          "file": "management-skill/scripts/project_ai_index.py",
+          "symbol": "review_coverage",
+          "anchor": "def review_coverage(root, modules, changed, affected, audit_all):",
+          "summary": "Map touched files to affected features and distinguish directory ownership from reviewed entry points."
+        },
+        {
+          "id": "index-live",
+          "file": "management-skill/scripts/project_ai_index.py",
+          "symbol": "audit_anchors",
+          "anchor": "def audit_anchors(root, targets):",
+          "summary": "Count exact matches once per selected file under bounded reads, without returning bodies."
+        },
+        {
+          "id": "index-memory",
+          "file": "management-skill/scripts/project_ai_index.py",
+          "symbol": "review_memory",
+          "anchor": "def review_memory(root, vault, modules, files, audit_all):",
+          "summary": "Read freshness status from the matching memory owner without importing its claims."
+        },
+        {
+          "id": "index-git-test",
+          "file": "management-skill/tests/test_project_ai_index.py",
+          "symbol": "ProjectAIIndexTests.test_git_review_catches_missed_commit_and_unrelated_index_edits",
+          "anchor": "def test_git_review_catches_missed_commit_and_unrelated_index_edits(self):",
+          "summary": "Exercise an omitted commit, a staged change, an untracked path and an unrelated index edit."
+        },
+        {
+          "id": "index-flow-test",
+          "file": "management-skill/tests/test_project_ai_index.py",
+          "symbol": "ProjectAIIndexTests.test_feature_route_resolves_dependency_and_withholds_stale_claims",
+          "anchor": "def test_feature_route_resolves_dependency_and_withholds_stale_claims(self):",
+          "summary": "Prove a moved or ambiguous dependency blocks reuse of a stale feature."
+        }
+      ],
+      "features": [
+        {
+          "id": "project-changes",
+          "action": "Find project changes that have no matching index maintenance.",
+          "steps": [
+            "index-startup",
+            "index-git",
+            "index-coverage",
+            "index-delta",
+            "index-git-test"
+          ],
+          "result": "Changed owners are checked against their own module guidance or metadata.",
+          "verify": "Commit a source edit without guidance. Change a different module and verify that the first owner remains flagged.",
+          "pitfalls": [
+            {
+              "symptom": "The working tree is clean but a feature was never recorded.",
+              "cause": "A previous task committed code before checking its index.",
+              "guard": "Keep the task starting commit and review the entire range through delivery.",
+              "check": "Run the Git catch-up case with committed, staged and untracked changes."
+            }
+          ]
+        },
+        {
+          "id": "feature-lookup",
+          "action": "Resolve a major feature from its user action to its result.",
+          "steps": [
+            "index-route",
+            "index-features",
+            "index-live",
+            "index-flow-test"
+          ],
+          "result": "The route returns ordered files and symbols, observable results, checks and established pitfalls.",
+          "verify": "Use a local target and a declared dependency. Rename a method or duplicate its anchor.",
+          "pitfalls": [
+            {
+              "symptom": "A valid manifest points to a removed method.",
+              "cause": "Structural checks only confirmed the file existed.",
+              "guard": "Resolve each selected step against its current source.",
+              "check": "The ambiguous dependency must withhold the feature and identify the broken step."
+            }
+          ]
+        },
+        {
+          "id": "memory-check",
+          "action": "Review evidence associated with a changed module.",
+          "steps": [
+            "index-startup",
+            "index-coverage",
+            "index-memory"
+          ],
+          "result": "Memory freshness stays separate from structural and source validity.",
+          "verify": "Run a selected inspection with an existing vault and verify that stale text is not returned.",
+          "pitfalls": [
+            {
+              "symptom": "A passing route is mistaken for verified history.",
+              "cause": "Source lookup and evidence checks have separate outcomes.",
+              "guard": "Read the memory status and recall the exact same-project scope.",
+              "check": "Confirm that an unavailable vault leaves the source result intact."
+            }
+          ]
+        },
+        {
+          "id": "apply-guidance",
+          "action": "Apply reviewed routes to the exact current project.",
+          "steps": [
+            "index-presence",
+            "index-plan",
+            "index-validation"
+          ],
+          "result": "Only a validated plan with matching preimages changes guidance.",
+          "verify": "Change the source between planning and apply. Expect a refusal and unchanged guidance.",
+          "pitfalls": [
+            {
+              "symptom": "A nearby checkout receives the update.",
+              "cause": "The path came from a reference lookup.",
+              "guard": "Bind the plan to the editable project and preserve reference scope.",
+              "check": "Use the reference scope and stale preimage tests."
+            }
+          ]
         }
       ]
     },
@@ -798,6 +1201,26 @@
       "sources": [
         ".agents/skills/testing-skill",
         ".github/workflows/ci.yml"
+      ],
+      "code_targets": [
+        {
+          "id": "registry",
+          "file": ".agents/skills/testing-skill/scripts/audit_registry.py",
+          "symbol": "audit_registry",
+          "anchor": "def audit_registry(project_root, registry):",
+          "summary": "Check maintained tests, placement and purpose against the project registry."
+        }
+      ],
+      "features": [
+        {
+          "id": "registry-review",
+          "action": "Register a maintained regression case under its testing owner.",
+          "steps": [
+            "registry"
+          ],
+          "result": "Each maintained test has a purpose, goal, level and runner.",
+          "verify": "Run audit_registry.py. An unregistered test file must be reported."
+        }
       ]
     }
   ]

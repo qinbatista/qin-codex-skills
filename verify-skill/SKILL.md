@@ -63,6 +63,8 @@ For an authorized fix, replay the failing case and a nearby valid case. For exam
 
 ## Finish
 
+For a project change, exercise the affected operation and its recorded failure case. Follow [feature maintenance](../management-skill/references/project-ai-index.md#maintain-feature-routes) to verify selected anchors, module updates and the limits of prior evidence before delivery.
+
 Map requirements to evidence first. For each outcome, record the input, expected observation and actual result. Include a case that would expose a plausible failure. Add cases only for an uncovered requirement or observed failure, and run moved tests from their final path. Turn recurring code or agent failure modes into automated tests, linters, or typed checks rather than new prose; empirical multi-replicate LLM ablations for agent-facing text follow [Optimization's blinded ablation workflow](../optimization-skill/references/agent-text-ablation.md) within external-cost authorization. For a review, report supported findings and coverage limits. When changes are authorized, fix failures within scope and rerun the affected checks, including any required visual review.
 
 Read back final bytes and references in their durable owner. Keep disposable captures and packages in ignored `Cache/temp-<task>/`. Run `task_cache_cleanup.py audit-staged` before committing. Follow the [unit cleanup plan](../workflow-skill/references/project-cache-artifact-policy.md#plan-before-producing-files) after each verified result. Release unused surfaces and scratch. Keep only active inputs, necessary recovery state and explicit user holds.
