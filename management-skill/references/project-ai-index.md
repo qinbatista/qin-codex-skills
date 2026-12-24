@@ -105,7 +105,7 @@ Use a stable feature ID unique within the module. The first step must be local. 
 
 ### Start and resume
 
-After the consent and scope gate, use the checked-out project, its configured existing vault and a compatible Python 3.10+ interpreter. Use `-B` for the installed scripts. In a Git project with a commit, run the first command. In other projects pass known relative paths with repeated `--changed-path`. Omit `--vault` if unavailable. Use the last command for a requested whole-index review or a release check.
+After the consent and scope gate, use the checked-out project, its configured existing vault and the interpreter selected by [runtime preflight](runtime-preflight.md). Use `-B` for the installed scripts. In a Git project with a commit, run the first command. In other projects pass known relative paths with repeated `--changed-path`. Omit `--vault` if unavailable. Use the last command for a requested whole-index review or a release check.
 
 ```text
 project_ai_index.py inspect --project-root ROOT --phase start --git --vault VAULT
@@ -172,7 +172,7 @@ When mixed responsibilities, duplicated variants or trivial forwarding chains ob
 
 ## Portable helper
 
-Use the installed Management Skill's `scripts/project_ai_index.py` with a Python 3.10+ interpreter (`python3 -B` on macOS/Linux, `py -3 -B` on Windows). Resolve installation paths rather than hardcoding a home directory. Keep source routes project-relative and document links relative to their containing file. Machine-local absolute paths and file URIs cannot be saved as local links.
+Use the installed Management Skill's `scripts/project_ai_index.py` with the [selected interpreter](runtime-preflight.md#select-python-before-running-qin-helpers) and `-B`. Resolve installation paths rather than hardcoding a home directory. Keep source routes project-relative and document links relative to their containing file. Machine-local absolute paths and file URIs cannot be saved as local links.
 
 Checks follow linked Markdown only inside the project index, including focused subdocuments, with cycle protection and a 256-document bound. They validate every proposed guidance document before writing and return guidance hashes without emitting source contents. Links to source or other Skills are checked for existence without recursively reading those files.
 

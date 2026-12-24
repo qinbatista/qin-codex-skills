@@ -13,6 +13,8 @@ Identify the entry the consumer loads, its editable source and the requested del
 
 ## Maintain
 
+Apply [runtime preflight and recovery](references/runtime-preflight.md) before starting a version-sensitive helper. Use the latest compatible stable runtime, verify required imports and repair authorized missing tools in their actual environment. Check the original operation after recovery.
+
 Compare a request the Skill should handle with a similar request owned elsewhere. Put the distinction in the description. Give the starter prompt a concrete input and observable result. Follow both routes to the consumer. For a stale rule, identify the file the session loads. A Skill release leaves global `AGENTS.md` unchanged. For a [release handoff](../workflow-skill/references/work-handoffs.md#check-the-combined-result), compare the maintained entry, published revision, package and installed copy. Trace the first difference to its owner. If all match, check selection in a fresh session.
 
 ### Automatic project AI index

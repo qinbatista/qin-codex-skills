@@ -194,15 +194,13 @@ def _within(path: Path, root: Path) -> bool:
 def legacy_artifact_base(*, environ: Mapping[str, str] | None = None) -> Path:
     """Locate the retired native task store for read/cleanup compatibility."""
     environment = os.environ if environ is None else environ
-    match sys.platform:
-        case "win32":
-            return Path.home() / "YoFaAI" / "TaskArtifacts"
-        case "darwin":
-            return Path.home() / "Library" / "Application Support" / "YoFaAI" / "TaskArtifacts"
-        case "linux":
-            return Path(environment.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "YoFaAI" / "TaskArtifacts"
-        case _:
-            raise ValueError(f"unsupported task artifact host platform: {sys.platform}")
+    if sys.platform == "win32":
+        return Path.home() / "YoFaAI" / "TaskArtifacts"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "YoFaAI" / "TaskArtifacts"
+    if sys.platform == "linux":
+        return Path(environment.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "YoFaAI" / "TaskArtifacts"
+    raise ValueError(f"unsupported task artifact host platform: {sys.platform}")
 
 
 def _check_new_artifact_owner(project: Path, *, environ: Mapping[str, str] | None = None) -> None:

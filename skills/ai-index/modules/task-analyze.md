@@ -1,5 +1,7 @@
 # Task Analyze
 
+At the first version-sensitive step, follow [runtime preflight](../../../management-skill/references/runtime-preflight.md) through the selected executable to the actual operation. Keep project constraints and tool installation permissions in scope.
+
 Start at [SKILL.md](../../../task-analyze-skill/SKILL.md). Its [global entry rule](../../../task-analyze-skill/assets/global-agents-entry-rule.md) is the maintained installation input for global AGENTS behavior; it is not permission to overwrite user AGENTS.
 
 Use [Complete action requests](../../../task-analyze-skill/SKILL.md#complete-action-requests) to define the final result, acceptance criteria and feasibility at startup, resolve routine choices without questions, and verify every achievable requirement before ending. Workflow applies the same endpoint to external jobs, verification and Git delivery. Task Analyze also owns concise one-time chat naming and final reporting of actual Skill and memory use.

@@ -1051,19 +1051,19 @@ def main():
         if skipped is not None:
             print(json.dumps(skipped, ensure_ascii=False, sort_keys=True))
             return 0
-        match args.command:
-            case "inspect":
-                result = check_project(root, args.phase, args.changed_path, bootstrap_approved=args.allow_bootstrap, git=args.git, since=args.since, audit_all=args.audit_all, vault=args.vault)
-            case "check":
-                result = check_project(root, bootstrap_approved=args.allow_bootstrap)
-            case "route":
-                result = route_module(root, args.module, args.target, args.context_lines, feature=args.feature)
-            case "apply":
-                validate_task_directory(args.plan.parent, root)
-                reject_links(args.plan)
-                result = apply_plan(root, json.loads(args.plan.read_text(encoding="utf-8")), args.work_dir)
-            case "cache":
-                result = sync_cache_index(root, apply=args.apply)
+        # The system Python can parse this entry before a newer runtime is selected.
+        if args.command == "inspect":
+            result = check_project(root, args.phase, args.changed_path, bootstrap_approved=args.allow_bootstrap, git=args.git, since=args.since, audit_all=args.audit_all, vault=args.vault)
+        elif args.command == "check":
+            result = check_project(root, bootstrap_approved=args.allow_bootstrap)
+        elif args.command == "route":
+            result = route_module(root, args.module, args.target, args.context_lines, feature=args.feature)
+        elif args.command == "apply":
+            validate_task_directory(args.plan.parent, root)
+            reject_links(args.plan)
+            result = apply_plan(root, json.loads(args.plan.read_text(encoding="utf-8")), args.work_dir)
+        elif args.command == "cache":
+            result = sync_cache_index(root, apply=args.apply)
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 0 if result["status"] in {"ready", "complete", "unchanged"} else 2
     except (OSError, ValueError, TypeError) as error:

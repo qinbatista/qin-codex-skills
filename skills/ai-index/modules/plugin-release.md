@@ -1,5 +1,9 @@
 # Codex plugin release
 
+Verify the [runtime selector](../../../management-skill/scripts/skill_runtime.py) and its [recovery guide](../../../management-skill/references/runtime-preflight.md) in both layouts. Run a real index lookup with the returned interpreter and check that installation preserved the user's existing Cache.
+
+Before a release that changes GitHub workflows, check workflow write access for the repository account. Ordinary source push permissions alone can leave the validated release undeliverable.
+
 Run [the structural audit](../../../optimization-skill/scripts/audit_global_skills.py) on the source root for discovery and reference navigation warnings. Management's `distributed-links-test` verifies that the linked files and sections are present in the package.
 
 Check both installation layouts. The grouped installer puts each Skill beside its peers under the pack directory. Codex loads plugin Skills under `skills/` with names such as `qin-codex-skills:code-skill`. Resolve the [routing table](../../../task-analyze-skill/references/global-skill-routing.md) relative to its own file in each layout. Management's `skill-routing-test` and `skill-interface-test` cover sibling links, identity and launcher metadata. Use Codex discovery to verify the actual installed names and interfaces.

@@ -1,5 +1,7 @@
 # Workflow
 
+The index imports [task_artifact_paths.py](../../../workflow-skill/scripts/task_artifact_paths.py) before dispatch. Keep legacy host selection parseable on Python 3.9 and verify the real startup chain through [runtime tests](../../../management-skill/tests/test_skill_runtime.py).
+
 Start at [SKILL.md](../../../workflow-skill/SKILL.md) and select the relevant reference. Entry helpers are [task_artifact_paths.py](../../../workflow-skill/scripts/task_artifact_paths.py) for project Cache run allocation, [task_cache_cleanup.py](../../../workflow-skill/scripts/task_cache_cleanup.py) for identity-bound checkpoints, [task_resource_ledger.py](../../../workflow-skill/scripts/task_resource_ledger.py) for multi-consumer ownership, and [ending_resource_audit.py](../../../workflow-skill/scripts/ending_resource_audit.py) for residual audits.
 
 Workflow owns [independent assignments and integration](../../../workflow-skill/references/work-handoffs.md), readiness, bounded waits, Git delivery, browser surfaces and cleanup. Its [bounded text and log reading](../../../workflow-skill/references/text-and-log-reading.md) starts machine diagnostics at the latest page, then follows keyword matches and necessary context; Code and Verify route to this owner. Keep memory contents with Project Memory and verification acceptance with Verify. Review [execution rules](../rules/execution.md) for mandatory Cache/quiet/cleanup boundaries. Native ownership and fresh consumer checks govern deletion; an active chat alone does not retain completed scratch.

@@ -49,6 +49,17 @@
               "check": "The reference CLI case must skip even with a missing index."
             }
           ]
+        },
+        {
+          "id": "tool-preflight",
+          "action": "Check software and library compatibility before the first dependent operation.",
+          "steps": [
+            "action",
+            "management/runtime-select",
+            "management/runtime-probe"
+          ],
+          "result": "The task runs with a compatible verified toolchain while preserving project pins.",
+          "verify": "Exercise the original operation in the selected environment after repair."
         }
       ]
     },
@@ -300,6 +311,13 @@
           "symbol": "run_task_command",
           "anchor": "def run_task_command(project_root, task_id, command):",
           "summary": "Launch a disposable CLI with its cwd and caches inside its registered run, propagate its exit status and verify closure."
+        },
+        {
+          "id": "legacy-cache-host",
+          "file": "workflow-skill/scripts/task_artifact_paths.py",
+          "symbol": "legacy_artifact_base",
+          "anchor": "def legacy_artifact_base(*, environ: Mapping[str, str] | None = None) -> Path:",
+          "summary": "Choose the legacy task location on each supported host without requiring new syntax at import time."
         }
       ],
       "features": [
@@ -1110,6 +1128,41 @@
           "symbol": "ProjectAIIndexTests.test_feature_route_resolves_dependency_and_withholds_stale_claims",
           "anchor": "def test_feature_route_resolves_dependency_and_withholds_stale_claims(self):",
           "summary": "Prove a moved or ambiguous dependency blocks reuse of a stale feature."
+        },
+        {
+          "id": "runtime-select",
+          "file": "management-skill/scripts/skill_runtime.py",
+          "symbol": "resolve",
+          "anchor": "def resolve(minimum, before, modules, *, python=None, install=False):",
+          "summary": "Choose the newest stable interpreter satisfying the required imports and version bounds."
+        },
+        {
+          "id": "runtime-discovery",
+          "file": "management-skill/scripts/skill_runtime.py",
+          "symbol": "candidates",
+          "anchor": "def candidates(uv):",
+          "summary": "Find managed and bundled interpreters while preserving virtual environment identities."
+        },
+        {
+          "id": "runtime-probe",
+          "file": "management-skill/scripts/skill_runtime.py",
+          "symbol": "probe",
+          "anchor": "def probe(executable, modules):",
+          "summary": "Verify the actual interpreter, host, release and trusted imports in an isolated child."
+        },
+        {
+          "id": "runtime-repair",
+          "file": "management-skill/scripts/skill_runtime.py",
+          "symbol": "install_latest",
+          "anchor": "def install_latest(uv, minimum, before, installed):",
+          "summary": "Install a compatible user-scoped Python on request and preserve existing aliases."
+        },
+        {
+          "id": "runtime-test",
+          "file": "management-skill/tests/test_skill_runtime.py",
+          "symbol": "SkillRuntimeTests.test_system_python_can_parse_and_open_the_index",
+          "anchor": "def test_system_python_can_parse_and_open_the_index(self):",
+          "summary": "Open the real index with its startup dependencies on the oldest launcher."
         }
       ],
       "features": [
@@ -1189,6 +1242,33 @@
               "cause": "The path came from a reference lookup.",
               "guard": "Bind the plan to the editable project and preserve reference scope.",
               "check": "Use the reference scope and stale preimage tests."
+            }
+          ]
+        },
+        {
+          "id": "runtime-selection",
+          "action": "Select or repair Python before using an index or memory helper.",
+          "steps": [
+            "runtime-select",
+            "runtime-discovery",
+            "runtime-probe",
+            "runtime-repair",
+            "runtime-test"
+          ],
+          "result": "A verified interpreter path or a specific missing requirement, with installation status reported separately.",
+          "verify": "Check a pinned environment, a missing import, a newer preview and a fresh installation. Execute the index with the returned interpreter.",
+          "pitfalls": [
+            {
+              "symptom": "Startup fails before the index can inspect anything.",
+              "cause": "A system Python launcher cannot parse new syntax in the dispatcher or an imported helper.",
+              "guard": "Keep startup compatible with Python 3.9 and run the selector before using the wider pack.",
+              "check": "Run the real entry and its imports on Python 3.9 and the newest stable Python."
+            },
+            {
+              "symptom": "A managed interpreter installs successfully but remains undiscovered.",
+              "cause": "The manager reports a path relative to its working directory.",
+              "guard": "Resolve managed relative paths and probe the installed binary again.",
+              "check": "Install inside the working directory and verify a second request reuses it."
             }
           ]
         }
