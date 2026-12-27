@@ -1,5 +1,7 @@
 # Codex plugin release
 
+The Code Skill ships both folders of the [project agent template](../../../code-skill/references/project-agent.md). Check transport, instructions and step prompts in the native package and grouped installation.
+
 Verify the [runtime selector](../../../management-skill/scripts/skill_runtime.py) and its [recovery guide](../../../management-skill/references/runtime-preflight.md) in both layouts. Run a real index lookup with the returned interpreter and check that installation preserved the user's existing Cache.
 
 Before a release that changes GitHub workflows, check workflow write access for the repository account. Ordinary source push permissions alone can leave the validated release undeliverable.

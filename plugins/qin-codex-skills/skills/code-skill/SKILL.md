@@ -37,6 +37,7 @@ For Docker work requiring both production use and maximum optimization, follow t
 | Long source/text, build output or machine error logs | [Workflow's bounded text and log reading](../workflow-skill/references/text-and-log-reading.md) |
 | Python | [Python rules](references/python-rules.md) |
 | UI, PDF/report layout, or other visual presentation | [Coding approach and UI preferences](references/coding-approach.md) |
+| Project APIs and AI agents | [Shared API and Agent folders](references/project-agent.md) |
 | Embedded prompts | [Prompt Skill](../prompt-skill/SKILL.md), then [prompt strings](references/prompt-generation.md) |
 | Independent work, downloads and processing | [Parallelization](references/parallelization.md) |
 | Async results, pooled reuse, caches, configuration handoffs, or external retries | [State and side effects](references/state-and-side-effects.md) |

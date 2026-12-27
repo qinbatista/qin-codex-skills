@@ -1,0 +1,1 @@
+Evaluate only the selected scope using the supplied policy. Inspect every item. For each problem return its location, the observable evidence and a concrete suggestion. Flag missing or ambiguous proof. Return empty findings only when every applicable check passes.

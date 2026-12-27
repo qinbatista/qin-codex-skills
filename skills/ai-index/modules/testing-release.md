@@ -1,5 +1,7 @@
 # Project testing and release
 
+The [project agent checks](../../../code-skill/tests/test_project_agent.py) exercise prompt selection, invalid input and missing credentials without sending an API request.
+
 Start at the [project testing Skill](../../../.agents/skills/testing-skill/SKILL.md), [test registry](../../../.agents/skills/testing-skill/references/test-registry.json) and [audit_registry.py](../../../.agents/skills/testing-skill/scripts/audit_registry.py). They own stable test purpose, goal, level, relative path, runner and Skill ownership; results remain in the current project Cache run.
 
 The project testing Skill owns the opt-in [Codex Python writing cases](../../../.agents/skills/testing-skill/references/codex-python-writing.md) and [replay command](../../../.agents/skills/testing-skill/scripts/replay_python_writing.py). Its [Git closeout case](../../../.agents/skills/testing-skill/references/git-closeout.md) checks delivery, branch cleanup and repository ownership against local bare remotes.

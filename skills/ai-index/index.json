@@ -361,7 +361,7 @@
     },
     {
       "id": "code",
-      "summary": "General code philosophy, Python rules, production Docker optimization with C++, state and side effects, and portable helper checks",
+      "summary": "General code philosophy, project API and agent templates, Python rules, production Docker optimization with C++, state and side effects, and portable helper checks",
       "document": "skills/ai-index/modules/code.md",
       "sources": [
         "code-skill"
@@ -390,6 +390,20 @@
           "symbol": "git_added_lines",
           "anchor": "def git_added_lines(path, reference):",
           "summary": "Resolve actual changed lines for source checkers."
+        },
+        {
+          "id": "agent-instructions",
+          "file": "code-skill/assets/project-agent/AIAgent/workflow.py",
+          "symbol": "instructions",
+          "anchor": "def instructions(step: str, policy: str) -> str:",
+          "summary": "Compose a named procedure with its trusted policy."
+        },
+        {
+          "id": "agent-request",
+          "file": "code-skill/assets/project-agent/AIAPI/vision.py",
+          "symbol": "request_json",
+          "anchor": "def request_json(*, credential: Callable[[], str], model: str, instructions: str, text: str,",
+          "summary": "Send a tool-free structured API request using a host credential callback."
         }
       ],
       "features": [
@@ -402,6 +416,16 @@
           ],
           "result": "The guard attributes findings to changed source lines.",
           "verify": "Compare one prohibited construct with a valid adjacent pattern and an untouched file."
+        },
+        {
+          "id": "project-agent",
+          "action": "Adopt the paired API and AI agent templates.",
+          "steps": [
+            "agent-instructions",
+            "agent-request"
+          ],
+          "result": "Each host controls the workflow, evidence and credentials.",
+          "verify": "Run the template contract tests with distinct steps and an unavailable credential."
         }
       ]
     },

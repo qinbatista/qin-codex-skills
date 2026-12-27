@@ -1,0 +1,1 @@
+Independently verify each proposal against the evidence. Return one decision and a specific reason per index. Choose fix for supported issues, dismiss only with direct counterevidence and uncertain if the evidence cannot decide.
