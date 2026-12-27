@@ -38,6 +38,7 @@ REGISTRY = "temp-task-cache-registry"
 PREVIOUS_REGISTRY = "remote-task-cache-registry"
 LEGACY_REGISTRY = ".task-cache-registry"
 SCHEMA = 1
+CHECKPOINT_SECONDS = 180 if sys.platform == "win32" else 30
 STALE_SECONDS = 24 * 3600
 LEGACY_RETENTION_SECONDS = 72 * 3600
 PROTECTED_STATES = {"retained", "recovery", "blocked"}
@@ -78,6 +79,8 @@ def _safe_stat(path):
 
 def _safe_member_stat(path, root):
     """Inspect an owned member without following links or opening IPC nodes."""
+    if sys.platform == "win32":
+        return _safe_stat(path)
     observed = path.lstat()
     if getattr(observed, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0):
         raise ValueError("reparse points are protected")
@@ -712,7 +715,10 @@ def _snapshot(path, deadline=None, *, include_ctime=False, registry=None):
         latest = max(latest, observed.st_mtime_ns, observed.st_ctime_ns)
         # ctime tracks provider metadata too; retain it for inactivity age above,
         # but bind deletion to object, permissions, size and content-write time.
-        entries[relative] = (observed.st_dev, observed.st_ino, observed.st_mode, observed.st_size, observed.st_mtime_ns)
+        # NTFS can return either zero or the index allocation for an unchanged
+        # directory. Bind the member list, identity, mode and mtime instead.
+        size = 0 if os.name == "nt" and stat.S_ISDIR(observed.st_mode) else observed.st_size
+        entries[relative] = (observed.st_dev, observed.st_ino, observed.st_mode, size, observed.st_mtime_ns)
         if len(entries) > MAX_ENTRIES:
             raise ValueError("run exceeds bounded inspection limit")
         if stat.S_ISDIR(observed.st_mode):
@@ -901,8 +907,8 @@ def _lsof_preflight(ps, *, deadline=None):
         time.sleep(min(0.4, max(0.05, retry_until - time.monotonic())))
 
 
-def _windows_native_consumers(path, deadline):
-    """Query every owned member's open PIDs, then readable process arguments."""
+def _windows_native_consumers(path, deadline, members=None):
+    """Check process arguments once, then test each member for conflicting opens."""
     import ctypes
     from ctypes import wintypes
 
@@ -932,38 +938,6 @@ def _windows_native_consumers(path, deadline):
     psapi.EnumProcesses.restype = wintypes.BOOL
 
     target = os.path.normcase(str(path))
-    members = _snapshot(path, deadline)["entries"]
-    for relative in members:
-        _remaining(deadline)
-        member = path if relative == "." else path / relative
-        handle = kernel.CreateFileW(str(member), 0x80, 7, None, 3, 0x02200000, None)
-        if handle == ctypes.c_void_p(-1).value:
-            raise ctypes.WinError(ctypes.get_last_error())
-        try:
-            size = 256
-            while size <= 65536:
-                _remaining(deadline)
-                buffer = ctypes.create_string_buffer(size)
-                status_block = IoStatus()
-                status = native.NtQueryInformationFile(handle, ctypes.byref(status_block), buffer, size, 47)
-                if status == 0:
-                    count = wintypes.ULONG.from_buffer(buffer).value
-                    offset = ctypes.sizeof(ctypes.c_void_p)
-                    if count > (status_block.information - offset) // offset or status_block.information > size:
-                        raise ValueError("Windows open-file inventory has invalid bounds")
-                    for index in range(count):
-                        pid = ctypes.c_size_t.from_buffer(buffer, offset + index * offset).value
-                        if pid and pid != os.getpid():
-                            return {"safe": False, "reason": "active open files or working directory", "pid": pid}
-                    break
-                if status & 0xffffffff not in {0x80000005, 0xc0000023, 0xc0000004}:
-                    raise OSError(f"Windows open-file inventory failed: 0x{status & 0xffffffff:08x}")
-                size *= 2
-            else:
-                raise ValueError("Windows open-file inventory exceeds bounded buffer")
-        finally:
-            kernel.CloseHandle(handle)
-
     # A readable command line can retain a run even before it opens a handle.
     # Native file PIDs above remain the authoritative check for protected processes.
     count = 4096
@@ -1020,10 +994,59 @@ def _windows_native_consumers(path, deadline):
                     or start < ctypes.addressof(buffer) or start + argument.length > ctypes.addressof(buffer) + len(buffer)):
                 raise ValueError("Windows process command line has invalid bounds")
             command = ctypes.wstring_at(start, argument.length // 2)
-            if _command_references_path(os.path.normcase(command), target):
+            normalized = os.path.normcase(command)
+            # A SUBST drive can spell the same registered owner differently.
+            alias = artifacts.RUN_NAME_RE.fullmatch(path.name) and re.search(
+                r"(?:^|[\\\s\"'=])" + re.escape(path.name.lower()) + r"(?=$|[\\\s\"',;)])", normalized)
+            if alias or _command_references_path(normalized, target):
                 return {"safe": False, "reason": "active process references exact run", "pid": pid}
         finally:
             kernel.CloseHandle(handle)
+    if members is None:
+        members = _snapshot(path, deadline)["entries"]
+    for relative in members:
+        _remaining(deadline)
+        member = path if relative == "." else path / relative
+        # Read + DELETE access without sharing tests conflicting readers,
+        # writers, mapped data and directory handles. Never truncate or unlink.
+        # A system-wide PID query per idle file costs minutes on a busy host.
+        handle = kernel.CreateFileW(str(member), 0x80010000, 0, None, 3, 0x02200000, None)
+        if handle != ctypes.c_void_p(-1).value:
+            if not kernel.CloseHandle(handle):
+                raise ctypes.WinError(ctypes.get_last_error())
+            continue
+        error = ctypes.get_last_error()
+        if error != 32:  # ERROR_SHARING_VIOLATION
+            raise ctypes.WinError(error)
+        handle = kernel.CreateFileW(str(member), 0x80, 7, None, 3, 0x02200000, None)
+        if handle == ctypes.c_void_p(-1).value:
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            size = 256
+            while size <= 65536:
+                _remaining(deadline)
+                buffer = ctypes.create_string_buffer(size)
+                status_block = IoStatus()
+                status = native.NtQueryInformationFile(handle, ctypes.byref(status_block), buffer, size, 47)
+                if status == 0:
+                    count = wintypes.ULONG.from_buffer(buffer).value
+                    offset = ctypes.sizeof(ctypes.c_void_p)
+                    if count > (status_block.information - offset) // offset or status_block.information > size:
+                        raise ValueError("Windows open-file inventory has invalid bounds")
+                    for index in range(count):
+                        pid = ctypes.c_size_t.from_buffer(buffer, offset + index * offset).value
+                        if pid and pid != os.getpid():
+                            return {"safe": False, "reason": "active open files or working directory", "pid": pid}
+                    # A conflict with no attributable PID is still a conflict.
+                    return {"safe": False, "reason": "active open files or working directory"}
+                if status & 0xffffffff not in {0x80000005, 0xc0000023, 0xc0000004}:
+                    raise OSError(f"Windows open-file inventory failed: 0x{status & 0xffffffff:08x}")
+                size *= 2
+            else:
+                raise ValueError("Windows open-file inventory exceeds bounded buffer")
+        finally:
+            kernel.CloseHandle(handle)
+
     return {"safe": True, "reason": "native open-file and process probes clear"}
 
 
@@ -1044,7 +1067,7 @@ def _command_references_path(command, target):
         start = at + 1
 
 
-def probe_activity(path, *, deadline=None):
+def probe_activity(path, *, deadline=None, members=None):
     """Fresh native consumers; unsupported/inaccessible probes fail closed."""
     if sys.platform == "darwin" or sys.platform.startswith("linux"):
         lsof = shutil.which("lsof")
@@ -1110,7 +1133,7 @@ def probe_activity(path, *, deadline=None):
             time.sleep(min(0.25, max(0.05, settle_until - time.monotonic())))
     elif sys.platform == "win32":
         try:
-            return _windows_native_consumers(Path(path), deadline)
+            return _windows_native_consumers(Path(path), deadline, members)
         except (OSError, ValueError, TimeoutError) as error:
             return {"safe": False, "pending": True, "reason": "Windows native consumer probe incomplete: " + str(error)[:300]}
     else:
@@ -1140,7 +1163,7 @@ def _write_deletion_plan(record_path, record, snapshot):
         _discard_control_pending(temporary)
         with temporary.open("xb") as stream:
             created = _identity(os.fstat(stream.fileno()))
-            with gzip.GzipFile(fileobj=stream, mode="wb", mtime=0) as compressed:
+            with gzip.GzipFile(fileobj=stream, mode="wb", compresslevel=1, mtime=0) as compressed:
                 count = 0
                 for chunk in json.JSONEncoder(sort_keys=True, separators=(",", ":")).iterencode(plan):
                     data = chunk.encode("utf-8")
@@ -1405,6 +1428,44 @@ def _begin_deletion(record_path, record, proof):
     _write(record_path, record)
 
 
+def _working_reference(registry, path, deadline):
+    """A producer can read a prior run between child launches with no open handle."""
+    token = path.name.lower().encode()
+    if not artifacts.RUN_NAME_RE.fullmatch(path.name):
+        return None
+    for peer in (registry / "runs").glob("*.json"):
+        _remaining(deadline)
+        try:
+            record = _read(peer)
+        except FileNotFoundError:
+            continue
+        if record.get("state") not in {"working", "recovery"}:
+            continue
+        owner = Path(record["path"])
+        if owner == path or owner.parent != path.parent or not owner.exists():
+            continue
+        if token in json.dumps(record.get("cleanup_plan", {})).lower().encode():
+            return owner
+        artifacts._check_ancestors(owner)
+        for source in owner.iterdir():
+            if source.suffix.lower() not in {".py", ".ps1", ".cmd", ".bat", ".sh", ".json", ".toml"}:
+                continue
+            _remaining(deadline)
+            try:
+                observed = _safe_stat(source)
+                if stat.S_ISREG(observed.st_mode):
+                    with source.open("rb") as stream:
+                        tail = b""
+                        while block := stream.read(65536):
+                            _remaining(deadline)
+                            if token in (tail + block).lower():
+                                return source
+                            tail = block[-len(token):]
+            except FileNotFoundError:
+                continue
+    return None
+
+
 def _sweep_record(record_path, base, task_id, current_run, apply, now, deadline):
     with (_lock(record_path) if apply else contextlib.nullcontext()):
         record = _read(record_path)
@@ -1429,6 +1490,10 @@ def _sweep_record(record_path, base, task_id, current_run, apply, now, deadline)
             raise ValueError("registered heartbeat is invalid; inactivity cannot be verified")
         if current_run is not None and _same_directory(path, current_run):
             return {**result, "action": "keep", "reason": "current run"}
+        if record["state"] in {"complete", "obsolete", "blocked"}:
+            reference = _working_reference(record_path.parent.parent, path, deadline)
+            if reference:
+                return {**result, "action": "keep", "reason": "active input referenced by " + str(reference)}
         if record["state"] == "blocked":
             if not record.get("deletion_plan"):
                 return {**result, "action": "pending", "reason": "interrupted legacy deletion has no original proof; exact owner review required"}
@@ -1444,7 +1509,7 @@ def _sweep_record(record_path, base, task_id, current_run, apply, now, deadline)
                 _verify_continued_inputs(project, record["task_id"], record["continuation"])
             remaining = _remaining_deletion(path, original, deadline, record_path.parent.parent)
             for attempt in range(2):
-                activity = probe_activity(path, deadline=deadline)
+                activity = probe_activity(path, deadline=deadline, members=remaining["entries"])
                 if not activity["safe"]:
                     return {**result, "action": "pending", "reason": activity["reason"], "resumable": True}
                 fresh = _remaining_deletion(path, original, deadline, record_path.parent.parent)
@@ -1485,7 +1550,7 @@ def _sweep_record(record_path, base, task_id, current_run, apply, now, deadline)
             if creator is not None and creator == record["creator_identity"]:
                 return {**result, "action": "keep", "reason": "original producer process remains alive"}
             _verify_final_outputs(record.get("cleanup_plan", {}))
-        activity = probe_activity(path, deadline=deadline)
+        activity = probe_activity(path, deadline=deadline, members=snapshot["entries"])
         if activity.get("scope_warnings"):
             result["scope_warnings"] = activity["scope_warnings"]
         if not activity["safe"]:
@@ -1494,7 +1559,7 @@ def _sweep_record(record_path, base, task_id, current_run, apply, now, deadline)
             return {**result, "action": "eligible", "bytes": snapshot["bytes"], "inactive_seconds": inactive}
         # Confirm consumers a second time under the registry lock, then re-read
         # the tree once to prove zero mutation occurred across both probes.
-        activity = probe_activity(path, deadline=deadline)
+        activity = probe_activity(path, deadline=deadline, members=snapshot["entries"])
         if activity.get("scope_warnings"):
             result["scope_warnings"] = list(dict.fromkeys(result.get("scope_warnings", []) + activity["scope_warnings"]))
         if not activity["safe"]:
@@ -1502,6 +1567,9 @@ def _sweep_record(record_path, base, task_id, current_run, apply, now, deadline)
         proof = _snapshot(path, deadline, include_ctime=True, registry=record_path.parent.parent)
         if proof["entries"] != snapshot["entries"]:
             raise ValueError("run changed during consumer readback")
+        reference = _working_reference(record_path.parent.parent, path, deadline)
+        if reference:
+            return {**result, "action": "keep", "reason": "active input referenced by " + str(reference)}
         _begin_deletion(record_path, record, proof)
         return _finish_deletion(record_path, record, path, proof, result, deadline)
 
@@ -1536,7 +1604,7 @@ def _checkpoint_owner(path, project, task_id, registry, cache_roots):
     return registered_run, owner, record["state"]
 
 
-def checkpoint(project_root, task_id, *, artifact_root=None, phase="start", current_run=None, obsolete_runs=(), apply=False, budget_seconds=30, requested_only=False, refresh_index=True):
+def checkpoint(project_root, task_id, *, artifact_root=None, phase="start", current_run=None, obsolete_runs=(), apply=False, budget_seconds=CHECKPOINT_SECONDS, requested_only=False, refresh_index=True):
     if phase not in {"start", "transition", "delivery", "finish"}:
         raise ValueError("invalid checkpoint phase")
     if not 0 < budget_seconds <= 300:
@@ -1625,8 +1693,8 @@ def checkpoint(project_root, task_id, *, artifact_root=None, phase="start", curr
                 # Process clean timeout resumptions ahead of previously stuck errors
                 # so a broken blocked run never starves healthy completed runs.
                 err_type = err.get("type") if isinstance(err, dict) else None
-                bucket = 2 if err_type in (None, "TimeoutError") else 4
-                return (bucket, -depth, 0)
+                bucket = 1 if err_type in (None, "TimeoutError") else 4
+                return (bucket, -depth, -1 if bucket == 1 else 0)
             heartbeat = record.get("heartbeat")
             if type(heartbeat) in (int, float) and math.isfinite(heartbeat):
                 return (3, -depth, heartbeat)
@@ -1703,7 +1771,7 @@ def scan(project_root, artifact_root=None):
     return {"registered": records, "unclassified": unknown, "violations": violations, "remote_review": list(remote_review.values()), "errors": errors}
 
 
-def sweep(project_roots, task_id, *, apply=False, budget_seconds=30):
+def sweep(project_roots, task_id, *, apply=False, budget_seconds=CHECKPOINT_SECONDS):
     """Run the indexed checkpoint and shallow Cache inventory for each selected project."""
     projects = []
     errors = []
@@ -1743,7 +1811,7 @@ def recent_countdown(task_id, delay_seconds=60):
     return {"status": "ready", "task_id": task_id, "delay_seconds": delay_seconds}
 
 
-def inspect_run(project_root, task_id, run_root, *, budget_seconds=30):
+def inspect_run(project_root, task_id, run_root, *, budget_seconds=CHECKPOINT_SECONDS):
     """Read the exact recent task run and current consumer evidence without writes."""
     if not 0 < budget_seconds <= 300:
         raise ValueError("inspection budget must be between 0 and 300 seconds")
@@ -2007,7 +2075,7 @@ def main():
     parser.add_argument("--skip-cache-index", action="store_true", help="Register a reviewed legacy run without refreshing another project's AI index")
     parser.add_argument("--delay-seconds", type=float, help="Time from an actual task start to the recent-task review")
     parser.add_argument("--once-per-day", action="store_true", help=argparse.SUPPRESS)
-    parser.add_argument("--budget-seconds", type=float, default=30)
+    parser.add_argument("--budget-seconds", type=float, default=CHECKPOINT_SECONDS)
     args = parser.parse_args()
     try:
         if args.once_per_day or args.command == "daily-status":

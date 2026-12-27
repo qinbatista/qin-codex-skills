@@ -1208,6 +1208,49 @@ sys.exit(int(sys.argv[2]))
             child.wait(timeout=10)
         self.assertIsNone(cleanup._process_identity(child.pid))
 
+    def test_working_script_protects_completed_input_between_launches(self):
+        source = self.run_root()
+        active = self.run_root("consumer")
+        script = active / "run.py"
+        script.write_text(f"source = 'R:/Cache/{source.name}/data'")
+        waiting = self.sweep(phase="finish", current_run=source, requested_only=True)
+        self.assertFalse(waiting["requested_complete"], waiting)
+        self.assertIn("active input", waiting["results"][0]["reason"])
+        script.unlink()
+        finished = self.sweep(phase="finish", current_run=source, requested_only=True)
+        self.assertTrue(finished["requested_complete"], finished)
+        self.assertTrue(active.is_dir())
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows cache with NTFS directory indexes")
+    def test_large_windows_run_checks_members_without_rewalking_each_probe(self):
+        run = self.run_root()
+        folder = run / "Library"
+        folder.mkdir()
+        for index in range(2048):
+            (folder / str(index)).write_bytes(b"data")
+        initial = cleanup._snapshot(run)
+        self.assertEqual(initial["entries"]["Library"][3], 0)
+        with mock.patch.object(cleanup, "_snapshot", wraps=cleanup._snapshot) as snapshots:
+            result = self.sweep(phase="finish", current_run=run, requested_only=True)
+        self.assertTrue(result["requested_complete"], result)
+        self.assertEqual(result["bytes_deleted"], 2048 * 4)
+        self.assertEqual(snapshots.call_count, 2)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows alternate path spelling")
+    def test_windows_alias_argument_preserves_registered_run(self):
+        run = self.run_root()
+        alias = "R:/Cache/" + run.name + "/p"
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", alias],
+                                 cwd=self.root, **hidden_process_options())
+        try:
+            result = self.sweep(phase="finish", current_run=run, requested_only=True)
+            self.assertFalse(result["requested_complete"], result)
+            self.assertEqual(result["results"][0]["reason"], "active process references exact run")
+            self.assertTrue(run.exists())
+        finally:
+            child.terminate()
+            child.wait(timeout=10)
+
     @unittest.skipUnless(sys.platform == "win32", "Windows native consumer check required")
     def test_windows_native_consumer_check_blocks_open_file_then_deletes_after_close(self):
         run = self.run_root()
@@ -1629,7 +1672,7 @@ sys.exit(int(sys.argv[2]))
             if name == "lsof":
                 lsof_calls["count"] += 1
                 if lsof_calls["count"] == 1:
-                    return subprocess.CompletedProcess(arguments, 0, f"p999\0n{resolved}/video.mp4\0\n", "")
+                    return subprocess.CompletedProcess(arguments, 0, f"p999\0n{resolved}{os.sep}video.mp4\0\n", "")
                 return subprocess.CompletedProcess(arguments, 0, "p1\0n/other/path\0\n", "")
             raise AssertionError(f"unexpected command: {arguments}")
         with mock.patch.object(cleanup.sys, "platform", "darwin"), mock.patch.object(cleanup.shutil, "which", side_effect=lambda name: name), mock.patch.object(cleanup, "_run_command", side_effect=fake_native):

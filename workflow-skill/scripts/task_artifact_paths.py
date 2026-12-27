@@ -34,8 +34,10 @@ RUN_ENVIRONMENT_KEYS = ("TMP", "TEMP", "TMPDIR", "XDG_CACHE_HOME", "PIP_CACHE_DI
 
 
 @contextmanager
-def task_artifact_scope(project_root, task_id, *, borrowed_root=None, cleanup_budget_seconds=10):
+def task_artifact_scope(project_root, task_id, *, borrowed_root=None, cleanup_budget_seconds=None):
     """Close an owned run and registration; a borrowed run stays caller-owned."""
+    if cleanup_budget_seconds is None:
+        cleanup_budget_seconds = task_cache_cleanup.CHECKPOINT_SECONDS if sys.platform == "win32" else 10
     root = validate_task_directory(borrowed_root, project_root) if borrowed_root else resolve_task_artifact_root(project_root, task_id, create=True)
     if not root.is_dir():
         raise ValueError("borrowed task owner must already exist")
@@ -314,7 +316,7 @@ def resolve_task_artifact_root(
         path.parent.mkdir(parents=True, exist_ok=True)
         _ensure_cache_backup_exclusion(path.parent)
         try:
-            checkpoint = task_cache_cleanup.checkpoint(project_root, task_id, artifact_root=path.parent, phase="start", current_run=protect_run or path, apply=True, budget_seconds=15)
+            checkpoint = task_cache_cleanup.checkpoint(project_root, task_id, artifact_root=path.parent, phase="start", current_run=protect_run or path, apply=True, budget_seconds=task_cache_cleanup.CHECKPOINT_SECONDS if sys.platform == "win32" else 15)
         except (OSError, ValueError) as error:
             checkpoint = {"bytes_deleted": 0, "results": [{"action": "pending", "reason": str(error)}]}
         actionable = [item for item in checkpoint["results"] if item["action"] in {"deleted", "pending"}]
@@ -449,7 +451,8 @@ def run_task_command(project_root, task_id, command):
     with task_artifact_scope(project_root, task_id) as root:
         environment = task_artifact_environment(root, create=True)
         environment["PWD"] = str(root)
-        result = subprocess.run(command, cwd=root, env=environment, check=False, **hidden_process_options())
+        streams = {"stdout": sys.stdout, "stderr": sys.stderr} if os.name == "nt" else {}
+        result = subprocess.run(command, cwd=root, env=environment, check=False, **streams, **hidden_process_options())
         if result.returncode:
             print(f"Task command exited with status {result.returncode}", file=sys.stderr)
     return result.returncode if result.returncode >= 0 else 128 - result.returncode

@@ -106,8 +106,8 @@
           "id": "cache-consumer-probe",
           "file": "workflow-skill/scripts/task_cache_cleanup.py",
           "symbol": "probe_activity",
-          "anchor": "def probe_activity(path, *, deadline=None):",
-          "summary": "Read native open-handle inventory and process references with exact directory boundaries; use Windows member PID queries and readable process arguments, suppress repeated Darwin observers and fail closed on incomplete native probes.",
+          "anchor": "def probe_activity(path, *, deadline=None, members=None):",
+          "summary": "Read native open-handle inventory and process references with exact directory boundaries; use Windows sharing checks and conflict PID queries and readable process arguments, suppress repeated Darwin observers and fail closed on incomplete native probes.",
           "related": [
             {
               "module": "workflow",
@@ -120,8 +120,8 @@
           "id": "cache-windows-consumer-probe",
           "file": "workflow-skill/scripts/task_cache_cleanup.py",
           "symbol": "_windows_native_consumers",
-          "anchor": "def _windows_native_consumers(path, deadline):",
-          "summary": "Query native open PIDs for each owned Windows member and readable process arguments within the checkpoint budget; return an active owner or a clear result."
+          "anchor": "def _windows_native_consumers(path, deadline, members=None):",
+          "summary": "Check readable Windows command lines including drive aliases, then probe each member without sharing and identify conflicting owners."
         },
         {
           "id": "cache-lsof-preflight",
@@ -155,21 +155,21 @@
           "id": "cache-project-checkpoint",
           "file": "workflow-skill/scripts/task_cache_cleanup.py",
           "symbol": "checkpoint",
-          "anchor": "def checkpoint(project_root, task_id, *, artifact_root=None, phase=\"start\", current_run=None, obsolete_runs=(), apply=False, budget_seconds=30, requested_only=False, refresh_index=True):",
+          "anchor": "def checkpoint(project_root, task_id, *, artifact_root=None, phase=\"start\", current_run=None, obsolete_runs=(), apply=False, budget_seconds=CHECKPOINT_SECONDS, requested_only=False, refresh_index=True):",
           "summary": "Process exact owners and completed or resumable deletions first. Resolve registered Cache aliases by native identity and report exact closure within the project budget."
         },
         {
           "id": "cache-multi-project-sweep",
           "file": "workflow-skill/scripts/task_cache_cleanup.py",
           "symbol": "sweep",
-          "anchor": "def sweep(project_roots, task_id, *, apply=False, budget_seconds=30):",
+          "anchor": "def sweep(project_roots, task_id, *, apply=False, budget_seconds=CHECKPOINT_SECONDS):",
           "summary": "Run guarded checkpoints for explicitly selected project identities."
         },
         {
           "id": "cache-recent-task-inspection",
           "file": "workflow-skill/scripts/task_cache_cleanup.py",
           "symbol": "inspect_run",
-          "anchor": "def inspect_run(project_root, task_id, run_root, *, budget_seconds=30):",
+          "anchor": "def inspect_run(project_root, task_id, run_root, *, budget_seconds=CHECKPOINT_SECONDS):",
           "summary": "Inspect an exact run from a recent task receipt after the startup countdown. Read native consumer and eligibility results without writing or deleting."
         },
         {
@@ -239,7 +239,7 @@
           "id": "cache-producer-scope",
           "file": "workflow-skill/scripts/task_artifact_paths.py",
           "symbol": "task_artifact_scope",
-          "anchor": "def task_artifact_scope(project_root, task_id, *, borrowed_root=None, cleanup_budget_seconds=10):",
+          "anchor": "def task_artifact_scope(project_root, task_id, *, borrowed_root=None, cleanup_budget_seconds=None):",
           "summary": "Close an owned registered run on every exit, preserve borrowed owners and surface closure failures without hiding the original error."
         },
         {
