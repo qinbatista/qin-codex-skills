@@ -5,7 +5,7 @@ description: "Recall or record scoped project knowledge in Obsidian. Match the p
 
 # Project Memory
 
-Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
+Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure. On Claude Code or Gemini, apply the [host switch](../code-skill/references/skill-host-switch.md).
 
 Before writing support or probes, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Keep scratch in the owning project Cache from its first write and durable memory in Obsidian.
 

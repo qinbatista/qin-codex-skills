@@ -317,7 +317,7 @@ def _extract_command_paths(command_text: str) -> list[str]:
         extracted.append(match.group(1))
     for token_match in TOKEN_PATH_PATTERN.finditer(command_text):
         token = (token_match.group(1) or token_match.group(2) or "").strip("'\"")
-        if token and ("/.codex" in token or "/.agents/skills" in token or "/.gemini/config" in token or token.endswith((".md", ".mdc", ".cursorrules", "index.json"))):
+        if token and ("/.codex" in token or "/.agents/skills" in token or "/.claude" in token or "/.gemini/config" in token or token.endswith((".md", ".mdc", ".cursorrules", "index.json"))):
             extracted.append(token)
     return extracted
 
@@ -408,9 +408,11 @@ def audit_transcript(
     default_forbidden = [
         "~/.codex",
         "~/.agents/skills",
+        "~/.claude",
         "~/.gemini/config",
         f"{home_posix}/.codex",
         f"{home_posix}/.agents/skills",
+        f"{home_posix}/.claude",
         f"{home_posix}/.gemini/config",
     ]
     effective_forbidden = list(dict.fromkeys([*default_forbidden, *(forbidden_prefixes or [])]))

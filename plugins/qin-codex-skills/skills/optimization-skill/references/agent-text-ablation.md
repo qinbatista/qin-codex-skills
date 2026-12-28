@@ -45,12 +45,12 @@ Before keeping remaining non-trivial instructions or Skills (when live LLM runs 
    - `B`: pruned domain-only instructions
    - `C`: minimal root instructions only (0 extra Skills/docs)
    Use `agent_text_eval.py prepare-conditions --repo-root <repo> --work-dir <cache-run> --spec <cache-run>/spec.json`. The helper rejects any spec touching non-agent-facing files and writes neutral commit metadata so commit logs cannot leak conditions.
-4. **Run at least 3 fresh isolated replicates per condition** in clean ephemeral sessions with user config and user Skills disabled. For Codex CLI, `--ignore-user-config --ignore-rules` alone still discovers `$HOME/.agents/skills/` and `$CODEX_HOME/AGENTS.md`; point `HOME` to an empty temporary directory inside `<cache-run>` to block `~/.agents/skills/` (never copy credentials into Cache), and either use an isolated `CODEX_HOME` without global `AGENTS.md` or record any constant host-level `AGENTS.md` limitation explicitly. Capture each run's diff (`git diff HEAD`), built artifacts, automated probe results, and raw tool transcript.
+4. **Run at least 3 fresh isolated replicates per condition** in clean ephemeral sessions with user config and user Skills disabled. For Codex CLI, `--ignore-user-config --ignore-rules` alone still discovers `$HOME/.agents/skills/` and `$CODEX_HOME/AGENTS.md`; point `HOME` to an empty temporary directory inside `<cache-run>` to block `~/.agents/skills/` (never copy credentials into Cache), and either use an isolated `CODEX_HOME` without global `AGENTS.md` or record any constant host-level `AGENTS.md` limitation explicitly. For Claude Code, run `claude -p --bare --no-session-persistence` and point `CLAUDE_CONFIG_DIR` to an empty directory inside `<cache-run>` to block global `CLAUDE.md` and `~/.claude/skills/`. For Gemini, point `HOME` and `GEMINI_CLI_HOME` to empty directories inside `<cache-run>` to block `~/.gemini/GEMINI.md`, `~/.gemini/config/skills.json` and `~/.agents/skills/`. Capture each run's diff (`git diff HEAD`), built artifacts, automated probe results, and raw tool transcript.
 5. **Audit every transcript for dead files and leaks**:
    ```text
    python3 -B optimization-skill/scripts/agent_text_eval.py audit-transcript <transcript.jsonl> --repo-root <replicate-dir> --condition-files <files.json>
    ```
-   Verify which docs/Skills were actually opened versus merely sitting unread, and fail any replicate that reads out-of-condition docs, `~/.codex`, `~/.agents/skills`, `~/.gemini/config`, or leaked global prompt markers.
+   Verify which docs/Skills were actually opened versus merely sitting unread, and fail any replicate that reads out-of-condition docs, `~/.codex`, `~/.agents/skills`, `~/.claude`, `~/.gemini/config`, or leaked global prompt markers.
 6. **Blind diffs and artifacts before judging**:
    ```text
    python3 -B optimization-skill/scripts/agent_text_eval.py blind <cache-run>/runs_manifest.json --output-dir <cache-run>/blind

@@ -100,6 +100,9 @@
         "prompt-skill/tests",
         "-p",
         "test_*.py"
+      ],
+      "each_host": [
+        "source"
       ]
     },
     {
@@ -119,6 +122,9 @@
         "code-skill/tests",
         "-p",
         "test_*.py"
+      ],
+      "each_host": [
+        "source"
       ]
     },
     {
@@ -138,6 +144,9 @@
         "project-memory-skill/tests",
         "-p",
         "test_*.py"
+      ],
+      "each_host": [
+        "source"
       ]
     },
     {
@@ -157,6 +166,9 @@
         "verify-skill/tests",
         "-p",
         "test_*.py"
+      ],
+      "each_host": [
+        "source"
       ]
     },
     {
@@ -176,6 +188,9 @@
         "optimization-skill/tests",
         "-p",
         "test_*.py"
+      ],
+      "each_host": [
+        "source"
       ]
     },
     {
@@ -195,6 +210,9 @@
         "management-skill/tests",
         "-p",
         "test_*.py"
+      ],
+      "each_host": [
+        "source"
       ]
     },
     {
@@ -227,6 +245,9 @@
         "workflow-skill/tests",
         "-p",
         "test_*.py"
+      ],
+      "each_host": [
+        "source"
       ]
     },
     {
@@ -413,6 +434,21 @@
       "checks": [
         "code-units",
         "platform-check"
+      ]
+    },
+    {
+      "id": "host-parity",
+      "owner_skill": "code-skill",
+      "name": "Same behavior on Codex, Claude Code and Gemini",
+      "function": "Keep one Skill source for Codex, Claude Code and Gemini. Read each path, setting and tool that differs from the host table, install the same bytes in each host's layout, keep the Codex locations unchanged and apply storage, memory and audit guards to all three hosts. A host location written outside the table fails the host guard. The release gate runs every Skill's tests once as each host.",
+      "checks": [
+        "prompt-units",
+        "code-units",
+        "project-memory-units",
+        "verify-units",
+        "optimization-units",
+        "management-units",
+        "workflow-units"
       ]
     },
     {

@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
 from hidden_process import hidden_process_options
+import skill_host
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "workflow-skill" / "scripts"))
 from task_artifact_paths import resolve_task_artifact_root, task_artifact_scope, validate_task_directory, verify_cache_git
 
@@ -266,9 +267,11 @@ def sanitized_tail(text: str, replacements: dict[str, str]) -> str:
     return value
 
 
-def command_result(check_id: str, target: str, command: list[str], root: Path, timeout_seconds: int, replacements: dict[str, str]) -> dict[str, object]:
+def command_result(check_id: str, target: str, command: list[str], root: Path, timeout_seconds: int, replacements: dict[str, str], host: str | None = None) -> dict[str, object]:
     environment = os.environ.copy()
     environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    if host:
+        environment[skill_host.HOST_ENVIRONMENT] = host
     if os.name == "nt":
         environment["PYTHONUTF8"] = "1"
         environment["PYTHONIOENCODING"] = "utf-8"
@@ -446,7 +449,23 @@ def run_check(check: dict[str, object], target: str, project_root: Path, deploye
         str(execution_roots["deployed"]): "<deployed-candidate>",
         str(Path.home()): "<home>",
     }
-    return command_result(check_id, target, command, root, int(check.get("timeout_seconds", 300)), replacements)
+    timeout_seconds = int(check.get("timeout_seconds", 300))
+    if target not in check.get("each_host", []):
+        return command_result(check_id, target, command, root, timeout_seconds, replacements)
+    return each_host_result(check_id, target, command, root, timeout_seconds, replacements)
+
+
+def each_host_result(check_id: str, target: str, command: list[str], root: Path, timeout_seconds: int, replacements: dict[str, str]) -> dict[str, object]:
+    """Run one check as every host so a change made on one host cannot break another."""
+    hosts = list(skill_host.host_names())
+    combined: dict[str, object] = {}
+    for host in hosts:
+        result = command_result(check_id, target, command, root, timeout_seconds, replacements, host)
+        if result["status"] != "pass":
+            return {**result, "host": host}
+        combined = {**result, "test_count": int(combined.get("test_count", 0)) + int(result["test_count"]),
+                    "passed_count": int(combined.get("passed_count", 0)) + int(result["passed_count"])}
+    return {**combined, "hosts": hosts}
 
 
 def capability_results(catalog: dict[str, object], results: list[dict[str, object]]) -> list[dict[str, object]]:
@@ -582,7 +601,7 @@ def main() -> int:
     subparsers = parser.add_subparsers(dest="command", required=True)
     check_parser = subparsers.add_parser("check")
     check_parser.add_argument("--project-root", type=Path, default=Path.cwd())
-    check_parser.add_argument("--skills-dir", type=Path, default=Path.home() / ".agents" / "skills")
+    check_parser.add_argument("--skills-dir", type=Path, default=skill_host.user_skills_root())
     check_parser.add_argument("--mode", choices=("source", "deployed", "release"), required=True)
     check_parser.add_argument("--layout-run-root", type=Path)
     check_parser.add_argument("--layout-owner-project", type=Path)

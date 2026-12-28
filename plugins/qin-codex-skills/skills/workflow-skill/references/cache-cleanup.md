@@ -88,7 +88,7 @@ Treat every nonconforming entry as a defect to resolve now: locate the writing c
 | User request | Discovery scope |
 | --- | --- |
 | One project, Cache or temporary directory | Only the named project's owners or exact selected directory. An unqualified “this project” means the current project. |
-| All Codex projects | Use `list_projects` and current chats/worktrees to enumerate exact project roots and hosts; deduplicate roots and their artifact owners. Include projects outside the current workspace. |
+| All Codex projects | Use `list_projects` and current chats/worktrees to enumerate exact project roots and hosts. On Claude Code or Gemini, use that host's project and chat inventory from the [host switch](../../code-skill/references/skill-host-switch.md#values-that-differ); deduplicate roots and their artifact owners. Include projects outside the current workspace. |
 | The whole computer | Enumerate accessible local volumes and discover Skill-generated `Cache/temp-*` directories and configured project Cache task stores. Do not reduce this to the current workspace or only registered Codex projects. |
 
 Do not expand a single-project request to other projects. Whole-computer scope covers accessible storage on this computer; remote hosts require their own requested scope. Report unavailable hosts, volumes, permissions or incomplete inventories rather than claiming exhaustive cleanup.
@@ -101,7 +101,7 @@ Treat paused, failed, resuming, approval-waiting or unknown runs as protected on
 
 ## Startup countdown for recent tasks
 
-When the user opts in, use the user-level Codex `developer_instructions` setting to start one countdown per real local task start or resume, including a projectless request. Start it inside that request after any required project admission. The default delay is 60 elapsed seconds and can be set with `--delay-seconds`. Keep the exact running command handle in the active task and continue independent work. On `ready`, inspect recent task receipts once and close the countdown handle. Finish the review in the same request.
+When the user opts in, use the user-level Codex `developer_instructions` setting, or global `CLAUDE.md` or `GEMINI.md` on those hosts, to start one countdown per real local task start or resume, including a projectless request. Start it inside that request after any required project admission. The default delay is 60 elapsed seconds and can be set with `--delay-seconds`. Keep the exact running command handle in the active task and continue independent work. On `ready`, inspect recent task receipts once and close the countdown handle. Finish the review in the same request.
 
 ```text
 python task_cache_cleanup.py recent-countdown --task-id CURRENT_TASK --delay-seconds 60

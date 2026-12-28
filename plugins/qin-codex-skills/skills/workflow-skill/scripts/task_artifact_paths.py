@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_cache_cleanup
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
 from hidden_process import hidden_process_options
+import skill_host
 
 
 RUN_NAME_RE = re.compile(r"temp-(?P<task_key>[0-9a-f]{24})-(?P<run_id>[0-9a-f]{32})")
@@ -214,17 +215,33 @@ def _check_new_artifact_owner(project: Path, *, environ: Mapping[str, str] | Non
 
 
 def _codex_component(path: Path) -> bool:
-    return any(part.lower() in {".codex", ".agents", "codex-runtimes"} or part.lower().startswith("openai.codex_") for part in path.parts)
+    """Recognize storage of any supported host; the Codex name is kept for existing callers."""
+    return any(skill_host.storage_component(part) for part in path.parts)
+
+
+def _host_homes(environ: Mapping[str, str] | None = None) -> list[Path]:
+    """Resolve every host's configuration home, because one project may be opened from any of them."""
+    environment = os.environ if environ is None else environ
+    homes = []
+    for name, row in skill_host.HOSTS.items():
+        configured = environment.get(row["home_environment"])
+        if configured:
+            _absolute_path(configured, row["home_environment"])
+        home = skill_host.host_home(name, environment)
+        homes.append(home.resolve(strict=False) if configured else home)
+    return homes
 
 
 def _in_codex_storage(path: Path, *, environ: Mapping[str, str] | None = None) -> bool:
-    environment = os.environ if environ is None else environ
-    configured = environment.get("CODEX_HOME")
-    codex = _absolute_path(configured, "CODEX_HOME").resolve(strict=False) if configured else Path.home() / ".codex"
-    if _codex_component(path) or _within(path, codex):
+    if _codex_component(path):
         return True
-    # macOS may expose the same directory under a different case or volume spelling.
-    return codex.is_dir() and any(owner.exists() and owner.samefile(codex) for owner in (path, *path.parents))
+    for home in _host_homes(environ):
+        if _within(path, home):
+            return True
+        # macOS may expose the same directory under a different case or volume spelling.
+        if home.is_dir() and any(owner.exists() and owner.samefile(home) for owner in (path, *path.parents)):
+            return True
+    return False
 
 
 def validate_external_directory(

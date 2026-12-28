@@ -19,3 +19,5 @@ The [CI matrix](../../../.github/workflows/ci.yml) runs the release suite on Pyt
 This project-only registry/index is source guidance, not an installable global Skill. Management owns authorized publication and exact candidate selection; Verify owns evidence interpretation.
 
 The release check for the source index uses `inspect --audit-all`. Resolve stale targets in their module, exercise each affected feature and run [the registry check](../../../.agents/skills/testing-skill/scripts/audit_registry.py) before publication. The packaged helper ships without this repository's private project index.
+
+[test_skill_host.py](../../../code-skill/tests/test_skill_host.py) covers host selection and installer parity. Tests that assert Codex locations pin `QIN_SKILL_HOST=codex`, because a suite started inside Claude Code or Gemini otherwise selects that host's row. The updater tests install the same package for all three hosts in an isolated home. Run affected registry cases with `QIN_SKILL_HOST` set to `codex`, `claude` and `gemini`.

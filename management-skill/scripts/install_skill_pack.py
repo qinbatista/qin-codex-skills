@@ -1,9 +1,13 @@
-"""Install a published Qin Skill pack into one user-global directory."""
+"""Install a published Qin Skill pack into one user-global directory.
+
+The pack is the same on every host. HOSTS selects where the host loads it from.
+"""
 
 import argparse
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -21,6 +25,108 @@ SOURCE_ARCHIVE = "https://codeload.github.com/qinbatista/{pack}/zip/refs/heads/m
 SKILL_FOLDERS = {"agents", "assets", "references", "scripts"}
 OMITTED_NAMES = {"agents.md", "ai-index", "cache", "local", "readme", "test", "tests", "__pycache__"}
 MAX_ARCHIVE_BYTES = 128 * 1024 * 1024
+HOST_ENVIRONMENT = "QIN_SKILL_HOST"
+# This file also runs alone before any Skill is installed, so it carries its own
+# installation rows. code-skill/scripts/skill_host.py owns every other host value.
+HOSTS = {
+    # Codex discovers each Skill directly inside the group.
+    "codex": {"home": ("CODEX_HOME", False, ".codex"), "root": (".agents", "skills"), "root_in_host_home": False,
+              "layout": "flat", "registry": None, "marker": None},
+    # Claude Code loads the group as one plugin with its Skills under skills/.
+    "claude": {"home": ("CLAUDE_CONFIG_DIR", False, ".claude"), "root": ("skills",), "root_in_host_home": True,
+               "layout": "plugin", "registry": None, "marker": "CLAUDECODE"},
+    # Gemini reads the Codex group in place once its Skill registry lists that folder.
+    "gemini": {"home": ("GEMINI_CLI_HOME", True, ".gemini"), "root": (".agents", "skills"), "root_in_host_home": False,
+               "layout": "flat", "registry": ("config", "skills.json"), "marker": "GEMINI_CLI"},
+}
+PLUGIN_SKILLS = "skills"
+CLAUDE_MANIFEST = PurePosixPath(".claude-plugin", "plugin.json")
+
+
+def detect_host(environ=None):
+    """An explicit setting wins. Otherwise a host marker selects its row, and Codex is the default."""
+    environment = os.environ if environ is None else environ
+    explicit = str(environment.get(HOST_ENVIRONMENT) or "").strip().lower()
+    if explicit:
+        if explicit not in HOSTS:
+            raise ValueError(f"Unknown Skill host: {explicit}. Use one of: {', '.join(HOSTS)}")
+        return explicit
+    for name, row in HOSTS.items():
+        if row["marker"] and str(environment.get(row["marker"]) or "").strip() not in {"", "0"}:
+            return name
+    return "codex"
+
+
+def host_home(host, environ=None):
+    environment = os.environ if environ is None else environ
+    variable, holds_parent, directory = HOSTS[host]["home"]
+    configured = str(environment.get(variable) or "").strip()
+    if not configured:
+        return Path.home().resolve() / directory
+    base = Path(configured).expanduser().resolve()
+    return base / directory if holds_parent else base
+
+
+def skills_root(host, environ=None):
+    row = HOSTS[host]
+    base = host_home(host, environ) if row["root_in_host_home"] else Path.home().resolve()
+    return base.joinpath(*row["root"])
+
+
+def group_layout(group):
+    """Read the layout from the installation itself so an update keeps it."""
+    return "plugin" if (group / CLAUDE_MANIFEST).is_file() else "flat"
+
+
+def layout_files(files, layout):
+    """Place the verified package the way the host loads it. The Skill bytes never change."""
+    if files is None or layout == "flat":
+        return files
+    manifest = json.loads(files[PurePosixPath("plugin.json")][0])
+    claude = {key: manifest[key] for key in ("name", "version", "description", "author", "repository") if key in manifest}
+    placed = {CLAUDE_MANIFEST: ((json.dumps(claude, indent=2) + "\n").encode("utf-8"), 0o644)}
+    for path, entry in files.items():
+        placed[path if path == PurePosixPath("plugin.json") else PurePosixPath(PLUGIN_SKILLS, *path.parts)] = entry
+    return placed
+
+
+def registry_entries(registry):
+    try:
+        data = json.loads(registry.read_bytes())
+    except FileNotFoundError:
+        return {"entries": []}
+    except ValueError:
+        data = None
+    if registry.is_symlink() or not isinstance(data, dict) or not isinstance(data.setdefault("entries", []), list):
+        raise ValueError(f"Review the Skill registry before changing it: {registry}")
+    return data
+
+
+def register_group(registry, group, *, remove=False):
+    """List the group in the host's Skill registry, or drop it. Other entries stay as written."""
+    data = registry_entries(registry)
+    home = Path.home().resolve()
+    listed = "~/" + group.relative_to(home).as_posix() if home in group.parents else str(group)
+
+    def same(entry):
+        path = entry.get("path") if isinstance(entry, dict) else None
+        return isinstance(path, str) and Path(path).expanduser() in (group, Path(listed).expanduser())
+
+    kept = [entry for entry in data["entries"] if not same(entry)]
+    present = len(kept) != len(data["entries"])
+    if remove != present:
+        return False
+    data["entries"] = kept if remove else [*data["entries"], {"path": listed}]
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=registry.parent, delete=False) as stream:
+        pending = Path(stream.name)
+        try:
+            stream.write((json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+            stream.close()
+            pending.replace(registry)
+        finally:
+            pending.unlink(missing_ok=True)
+    return True
 
 
 def skill_file(relative):
@@ -228,13 +334,18 @@ def main():
     parser.add_argument("action", choices=("install", "update", "uninstall"))
     parser.add_argument("pack", choices=PACKS)
     parser.add_argument("--staging-dir", type=Path, help="Existing scratch directory on the installation volume")
+    parser.add_argument("--host", choices=tuple(HOSTS), help="Agent host to install for. Defaults to the detected host, then Codex")
     args = parser.parse_args()
     try:
+        host = args.host or detect_host()
+        row = HOSTS[host]
         files = None if args.action == "uninstall" else package_files(fetch_pack(args.pack), args.pack)
-        location = apply_pack(Path.home().resolve() / ".agents" / "skills", args.pack, files, args.staging_dir)
+        location = apply_pack(skills_root(host), args.pack, layout_files(files, row["layout"]), args.staging_dir)
         if files is not None:
             record_installation(location, args.pack, files)
-    except (OSError, ValueError, TypeError, sqlite3.Error, zipfile.BadZipFile) as error:
+        if row["registry"]:
+            register_group(host_home(host).joinpath(*row["registry"]), location, remove=files is None)
+    except (OSError, ValueError, TypeError, KeyError, sqlite3.Error, zipfile.BadZipFile) as error:
         parser.exit(1, f"{error}\n")
     print(f"{'Removed' if files is None else 'Installed'} {location}")
 

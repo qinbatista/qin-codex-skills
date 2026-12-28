@@ -5,7 +5,7 @@ description: "Maintain Skills, project AI indexes and root guidance. Diagnose Sk
 
 # Skill Management
 
-Grouped installs run `python3 -IB "scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
+Grouped installs run `python3 -IB "scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure. On Claude Code or Gemini, apply the [host switch](../code-skill/references/skill-host-switch.md).
 
 Before writing, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Keep scratch in the owning Cache from its first write, and source, installations and recovery backups with their owners. Check exact paths and the Git index before committing.
 
@@ -55,9 +55,17 @@ Check helpers, installers, validators and tests for superseded behavior. Update 
 
 Grouped installs [check on first use](references/skill-pack-updates.md). Starting or resuming Codex leaves unused packs alone. Use the updater's `disable` command to remove an obsolete session hook on request.
 
-For a supported pack, use the current [install_skill_pack.py](scripts/install_skill_pack.py) with `install`, `update` or `uninstall` and the pack name. It reads the selected package from the repository's `master` archive and installs each Skill directly inside its group. Updates and uninstall leave the group's local `Cache/` in place, including independent Git checkouts and user data. Reinstallation reuses it. Resolve helpers relative to the loaded Skill or its siblings.
+For a supported pack, use the current [install_skill_pack.py](scripts/install_skill_pack.py) with `install`, `update` or `uninstall` and the pack name. It reads the selected package from the repository's `master` archive and installs each Skill directly inside its group. The installer uses the detected host, then Codex. Pass `--host codex`, `--host claude` or `--host gemini` to choose one.
 
-Use `~/.agents/skills` for standalone user Skills. Resolve `CODEX_HOME` (default `~/.codex`) for configuration, global `AGENTS.md`, plugins and system resources. Preserve `.system`, plugin resources and unique content. Verify the destination before retiring an authorized legacy copy.
+| Host | Group location | How the host loads it |
+| --- | --- | --- |
+| Codex | `<pack>/<skill>/` in `~/.agents/skills` | Nested Skill discovery |
+| Claude Code | `<pack>/skills/<skill>/` in `~/.claude/skills` | One plugin, through the generated `.claude-plugin/plugin.json` |
+| Gemini | The Codex group | The entry the installer keeps in Gemini's `config/skills.json` registry |
+
+Codex and Gemini share one group, so an update or uninstall from either host applies to both. The Skill bytes are the same on every host. Updates and uninstall leave the group's local `Cache/` in place, including independent Git checkouts and user data. Reinstallation reuses it. Resolve helpers relative to the loaded Skill or its siblings.
+
+Use `~/.agents/skills` for standalone user Skills. Resolve `CODEX_HOME` (default `~/.codex`) for configuration, global `AGENTS.md`, plugins and system resources. On Claude Code or Gemini, take these three from the [host switch](../code-skill/references/skill-host-switch.md#values-that-differ). Preserve `.system`, plugin resources and unique content. Verify the destination before retiring an authorized legacy copy.
 
 Apply the [directory repair workflow](references/skill-directory-repair.md) to encountered old roots, duplicates and stale paths within scope. Correct source and installation together using the repair helper. Keep project Skills in their single declared owner, visible `skills/` or existing `.agents/skills`. Report conflicts and permission failures. Limit discovery to affected owners.
 
@@ -65,7 +73,7 @@ For explicitly requested legacy loose-Skill installation, run `scripts/sync_glob
 
 Use Workflow's `task_artifact_scope` for installer, candidate and regression runs, closing owned files and registration on success or failure. Preserve borrowed runs and bind release subprocesses to the candidate project's Cache. Isolate live probe profiles and output in their own registered owner. Report the exact cleanup failure path and reason alongside the original error or timeout.
 
-Skills load on demand. Change always-loaded global guidance only on explicit request through `install-global-agents`, which keeps a persistent backup and restore command.
+Skills load on demand. Change always-loaded global guidance only on explicit request through `install-global-agents`, which keeps a persistent backup and restore command. It writes the running host's file: `AGENTS.md` on Codex, `CLAUDE.md` on Claude Code or `GEMINI.md` on Gemini. Put `--host NAME` before the command to select another host.
 
 - For the mandatory AI-index startup entry, use `install-global-agents --source-dir ROOT --startup-only` to replace only the marked startup block. Verify in a fresh Codex session because existing sessions may retain prior instructions.
 - For Ending/closeout repair, use `install-global-agents --source-dir ROOT --closeout-only` to replace the marked block or one recognized legacy Ending paragraph. Preserve unrelated guidance and memory routing. Stop on ambiguous markers or conflicting copies. Follow Project Memory's inline closure and keep chat lifecycle user-managed.

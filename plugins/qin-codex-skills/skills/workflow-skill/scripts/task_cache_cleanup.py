@@ -33,6 +33,7 @@ import task_artifact_paths as artifacts
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
 from hidden_process import hidden_process_options
+import skill_host
 
 REGISTRY = "temp-task-cache-registry"
 PREVIOUS_REGISTRY = "remote-task-cache-registry"
@@ -193,9 +194,9 @@ def _cleanup_base(project, artifact_root=None):
     artifacts._check_ancestors(base)
     if _same_directory(base, project / "Cache"):
         return artifacts.resolve_artifact_base(project)
-    codex = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")).resolve(strict=False)
+    hosts = [home.resolve(strict=False) for home in skill_host.all_host_homes()]
     if (base == Path(base.anchor) or base == Path.home() or artifacts._codex_component(base)
-            or any(artifacts._within(base, owner) for owner in (project, codex, Path.home() / ".agents"))
+            or any(artifacts._within(base, owner) for owner in (project, *hosts, Path.home() / ".agents"))
             or any((owner / ".git").exists() for owner in (base, *base.parents))):
         raise ValueError("legacy cleanup must remain outside projects and Codex storage")
     record = _read(base / LEGACY_REGISTRY / "projects" / (_key(project) + ".json"))
@@ -1891,7 +1892,7 @@ def discover(search_roots, *, project_root, artifact_root=None, apply=False, lim
                         if apply:
                             register_project(owner, artifact_root=base, cache_roots=[current])
                     continue
-                pending.extend(child for child in current.iterdir() if child.name not in {".git", "node_modules", REGISTRY, PREVIOUS_REGISTRY, ".codex", ".agents"} and child.is_dir() and not child.is_symlink())
+                pending.extend(child for child in current.iterdir() if child.name not in {".git", "node_modules", REGISTRY, PREVIOUS_REGISTRY, *skill_host.host_directory_names()} and child.is_dir() and not child.is_symlink())
             except (OSError, ValueError) as error:
                 errors.append({"path": str(current), "reason": str(error)})
     return {"cache_roots": found, "unclassified_cache_roots": unclassified, "violations": violations, "remote_review": remote_review, "errors": errors, "visited": count, "limit_reached": count >= limit}

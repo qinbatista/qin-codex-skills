@@ -23,6 +23,7 @@ class SkillPackUpdateTests(ProjectCacheTestCase):
         self.files[updates.SCRIPT] = b"updater"
         self.files["management-skill/scripts/install_skill_pack.py"] = b"installer"
         self.files["code-skill/scripts/hidden_process.py"] = b"platform"
+        self.files["code-skill/scripts/skill_host.py"] = b"host"
         package = updates.installer.package_files(self.archive(), updates.PACK)
         self.group = updates.installer.apply_pack(self.root, updates.PACK, package)
         self.entry = self.group / "code-skill/SKILL.md"
@@ -124,6 +125,72 @@ class SkillPackUpdateTests(ProjectCacheTestCase):
                 updates.check_daily(self.group, date(2026, 3, 3))
             self.assertEqual(self.entry.read_bytes(), old)
             self.assertEqual(updates.check_daily(self.group, date(2026, 3, 4)), "updated")
+
+    def test_claude_layout_keeps_the_same_bytes_and_updates_in_place(self):
+        root = self.fixture_root / "claude" / "skills"
+        package = updates.installer.package_files(self.archive(), updates.PACK)
+        group = updates.installer.apply_pack(root, updates.PACK, updates.installer.layout_files(package, "plugin"))
+        updates.installer.record_installation(group, updates.PACK, package)
+        entry = group / "skills" / "code-skill" / "SKILL.md"
+        self.assertEqual(json.loads((group / ".claude-plugin" / "plugin.json").read_bytes()), {"name": updates.PACK, "version": "1.0.0"})
+        self.assertEqual(entry.read_bytes(), self.entry.read_bytes())
+        self.assertFalse((group / "code-skill").exists())
+        self.assertEqual((updates.installer.group_layout(group), updates.installer.group_layout(self.group)), ("plugin", "flat"))
+        self.assertEqual(updates.inventory(group), updates.inventory(self.group))
+        with mock.patch.object(updates, "__file__", str(group / "skills" / updates.SCRIPT)), mock.patch.object(updates.installer, "skills_root", return_value=root):
+            self.assertEqual(updates.owned_group(), group)
+        self.assertEqual(updates.check_daily(group, date(2026, 4, 1)), "current")
+        cache = group / "Cache" / "user-data"
+        cache.write_bytes(b"keep")
+        self.files["code-skill/SKILL.md"] = b"next release"
+        with mock.patch.object(updates.installer, "fetch_pack", return_value=self.archive()):
+            self.assertEqual(updates.check_daily(group, date(2026, 4, 2)), "updated")
+        self.assertEqual(entry.read_bytes(), b"next release")
+        self.assertEqual(updates.installer.group_layout(group), "plugin")
+        self.assertEqual(updates.inventory(group), self.release())
+        self.assertEqual(cache.read_bytes(), b"keep")
+
+    def test_gemini_registry_lists_the_shared_group_once_and_keeps_other_entries(self):
+        registry = self.fixture_root / ".gemini" / "config" / "skills.json"
+        other = {"path": "~/.agents/skills/another-pack"}
+        register = updates.installer.register_group
+        with mock.patch.object(Path, "home", return_value=self.fixture_root):
+            self.assertTrue(register(registry, self.group))
+            self.assertEqual(json.loads(registry.read_bytes()), {"entries": [{"path": "~/skills/" + updates.PACK}]})
+            registry.write_text(json.dumps({"entries": [other, {"path": str(self.group)}], "note": "kept"}), encoding="utf-8")
+            self.assertFalse(register(registry, self.group))
+            self.assertTrue(register(registry, self.group, remove=True))
+            self.assertFalse(register(registry, self.group, remove=True))
+            self.assertEqual(json.loads(registry.read_bytes()), {"entries": [other], "note": "kept"})
+            registry.write_text("[]", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Review the Skill registry"):
+                register(registry, self.group)
+        self.assertEqual(registry.read_text(encoding="utf-8"), "[]")
+        self.assertEqual([path.name for path in registry.parent.iterdir()], ["skills.json"])
+
+    def test_installer_command_places_the_same_pack_for_each_host(self):
+        home = self.fixture_root / "home"
+        home.mkdir()
+        registry = home / ".gemini" / "config" / "skills.json"
+        unset = {"CODEX_HOME": "", "CLAUDE_CONFIG_DIR": "", "GEMINI_CLI_HOME": "", "QIN_SKILL_HOST": ""}
+        shared = ".agents/skills/" + updates.PACK
+        cases = (("codex", shared, ""), ("claude", ".claude/skills/" + updates.PACK, "skills/"), ("gemini", shared, ""))
+        for host, group, skills in cases:
+            with self.subTest(host=host), mock.patch.object(Path, "home", return_value=home), mock.patch.dict(os.environ, unset), mock.patch("builtins.print"), \
+                    mock.patch.object(updates.installer, "fetch_pack", return_value=self.archive()):
+                with mock.patch.object(sys, "argv", ["installer", "install", updates.PACK, "--host", host]):
+                    updates.installer.main()
+                installed = home / group
+                self.assertEqual(updates.inventory(installed), self.release())
+                self.assertEqual((installed / skills / "code-skill" / "SKILL.md").read_bytes(), b"code-skill")
+                self.assertEqual((installed / ".claude-plugin").exists(), host == "claude")
+                self.assertEqual(updates.last_check(installed)["result"], "current")
+                listed = json.loads(registry.read_bytes())["entries"] if registry.exists() else None
+                self.assertEqual(listed, [{"path": "~/" + shared}] if host == "gemini" else None)
+                with mock.patch.object(sys, "argv", ["installer", "uninstall", updates.PACK, "--host", host]):
+                    updates.installer.main()
+                self.assertEqual([path.name for path in installed.iterdir()], ["Cache"])
+                self.assertEqual(json.loads(registry.read_bytes())["entries"] if registry.exists() else None, [] if host == "gemini" else None)
 
     def test_incomplete_tree_is_rejected_before_download(self):
         manifest = {"tree": [{"type": "blob", "path": f"plugins/{updates.PACK}/plugin.json", "sha": "0" * 40}]}

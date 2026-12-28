@@ -180,7 +180,8 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
             shutil.copyfile(SCRIPTS / name, scripts / name)
         code_scripts = installed / "code-skill" / "scripts"
         code_scripts.mkdir(parents=True)
-        shutil.copyfile(SCRIPTS.parents[1] / "code-skill" / "scripts" / "hidden_process.py", code_scripts / "hidden_process.py")
+        for helper in ("hidden_process.py", "skill_host.py"):
+            shutil.copyfile(SCRIPTS.parents[1] / "code-skill" / "scripts" / helper, code_scripts / helper)
         environment = dict(os.environ, CODEX_HOME=str(profile), PIP_CACHE_DIR=str(profile), NPM_CONFIG_CACHE=str(profile), PYTHONDONTWRITEBYTECODE="")
         probe = """
 import json, os, shutil, sys, tempfile
@@ -217,9 +218,12 @@ sys.exit(int(sys.argv[2]))
 
     def test_codex_storage_rejects_allocation_before_first_write(self):
         profile = self.root / "profile"
-        for owner in (profile / "worktrees" / "checkout", self.root / ".codex" / "sessions", self.root / ".agents" / "skills"):
+        claude = self.root / "claude-profile"
+        owners = (profile / "worktrees" / "checkout", self.root / ".codex" / "sessions", self.root / ".agents" / "skills",
+                  claude / "plugins" / "checkout", self.root / ".claude" / "worktrees" / "checkout", self.root / ".gemini" / "config")
+        for owner in owners:
             owner.mkdir(parents=True)
-            with self.subTest(owner=owner), mock.patch.dict(os.environ, {"CODEX_HOME": str(profile)}):
+            with self.subTest(owner=owner), mock.patch.dict(os.environ, {"CODEX_HOME": str(profile), "CLAUDE_CONFIG_DIR": str(claude)}):
                 with self.assertRaisesRegex(ValueError, "outside Codex"):
                     artifacts.resolve_task_artifact_root(owner, "test", create=True)
                 with self.assertRaisesRegex(ValueError, "outside Codex"):

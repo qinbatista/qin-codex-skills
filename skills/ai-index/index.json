@@ -142,7 +142,7 @@
           "file": "workflow-skill/scripts/task_artifact_paths.py",
           "symbol": "resolve_task_artifact_root",
           "anchor": "def resolve_task_artifact_root(",
-          "summary": "Create registered project Cache runs after owner, backup and Git checks. Refuse Codex storage before creating any directories."
+          "summary": "Create registered project Cache runs after owner, backup and Git checks. Refuse the storage of every supported host before creating any directories."
         },
         {
           "id": "cache-git-isolation",
@@ -318,6 +318,13 @@
           "symbol": "legacy_artifact_base",
           "anchor": "def legacy_artifact_base(*, environ: Mapping[str, str] | None = None) -> Path:",
           "summary": "Choose the legacy task location on each supported host without requiring new syntax at import time."
+        },
+        {
+          "id": "host-storage-guard",
+          "file": "workflow-skill/scripts/task_artifact_paths.py",
+          "symbol": "_in_codex_storage",
+          "anchor": "def _in_codex_storage(path: Path, *, environ: Mapping[str, str] | None = None) -> bool:",
+          "summary": "Refuse task Cache owners and final outputs inside the storage or installed Skills of any supported host."
         }
       ],
       "features": [
@@ -361,7 +368,7 @@
     },
     {
       "id": "code",
-      "summary": "General code philosophy, project API and agent templates, Python rules, production Docker optimization with C++, state and side effects, and portable helper checks",
+      "summary": "General code philosophy, project API and agent templates, Python rules, production Docker optimization with C++, state and side effects, portable helper checks and the Codex, Claude Code and Gemini host switch",
       "document": "skills/ai-index/modules/code.md",
       "sources": [
         "code-skill"
@@ -404,6 +411,27 @@
           "symbol": "request_json",
           "anchor": "def request_json(*, credential: Callable[[], str], model: str, instructions: str, text: str,",
           "summary": "Send a tool-free structured API request using a host credential callback."
+        },
+        {
+          "id": "skill-host-select",
+          "file": "code-skill/scripts/skill_host.py",
+          "symbol": "current_host",
+          "anchor": "def current_host(environ=None, script=None):",
+          "summary": "Select the host row by explicit setting, script home, then marker. Codex is the default."
+        },
+        {
+          "id": "skill-host-test",
+          "file": "code-skill/tests/test_skill_host.py",
+          "symbol": "SkillHostTests.test_standalone_installer_rows_match_the_owner",
+          "anchor": "def test_standalone_installer_rows_match_the_owner(self):",
+          "summary": "Keep the installer's standalone rows and detection equal to the owning table."
+        },
+        {
+          "id": "skill-host-guard",
+          "file": "code-skill/tests/test_skill_host.py",
+          "symbol": "SkillHostTests.test_new_host_locations_go_through_the_owner",
+          "anchor": "def test_new_host_locations_go_through_the_owner(self):",
+          "summary": "Fail when a script names a host location outside the owning table beyond the reviewed uses."
         }
       ],
       "features": [
@@ -426,6 +454,31 @@
           ],
           "result": "Each host controls the workflow, evidence and credentials.",
           "verify": "Run the template contract tests with distinct steps and an unavailable credential."
+        },
+        {
+          "id": "host-switch",
+          "action": "Resolve a path, setting or tool that differs between Codex, Claude Code and Gemini.",
+          "steps": [
+            "skill-host-select",
+            "skill-host-test",
+            "skill-host-guard"
+          ],
+          "result": "A helper reads one row where hosts differ and every row where a guard must hold on all hosts.",
+          "verify": "Select each host by setting, script home and marker, then compare the installer rows with the owner.",
+          "pitfalls": [
+            {
+              "symptom": "A test of Codex locations resolves Claude Code paths.",
+              "cause": "The suite ran inside another host, whose marker selected its row.",
+              "guard": "Pin QIN_SKILL_HOST to codex in tests that assert Codex locations.",
+              "check": "Run the registered suite from a Claude Code session and expect the Codex paths."
+            },
+            {
+              "symptom": "A Skill edit made on one host breaks another host.",
+              "cause": "A script wrote a host path directly or one host row lacked the new value.",
+              "guard": "Add the value to every row of HOSTS and read it there; the release gate repeats each Skill's tests as every host.",
+              "check": "Run the affected tests with QIN_SKILL_HOST set to codex, claude and gemini."
+            }
+          ]
         }
       ]
     },
@@ -593,6 +646,13 @@
           "symbol": "evaluate_scorecard",
           "anchor": "def evaluate_scorecard(",
           "summary": "Unblind grades and probes, enforce pre-registered prune rules, flag leaks and unopened docs, and group recurring failures."
+        },
+        {
+          "id": "agent-text-eval-audit",
+          "file": "optimization-skill/scripts/agent_text_eval.py",
+          "symbol": "audit_transcript",
+          "anchor": "def audit_transcript(",
+          "summary": "Fail a replicate that reads out-of-condition files or the user configuration and Skills of any supported host."
         }
       ],
       "features": [
@@ -696,6 +756,20 @@
           "symbol": "ProjectKnowledgeTests.test_index_audit_reports_freshness_without_replaying_memory",
           "anchor": "def test_index_audit_reports_freshness_without_replaying_memory(self):",
           "summary": "Change and remove a source to verify memory status without exposing or rewriting historical details."
+        },
+        {
+          "id": "vault-location-guard",
+          "file": "project-memory-skill/scripts/obsidian_vault_setup.py",
+          "symbol": "_guard_location",
+          "anchor": "def _guard_location(target, project_root):",
+          "summary": "Keep the shared vault outside every host home, Cache folders and the project."
+        },
+        {
+          "id": "memory-session-scope",
+          "file": "project-memory-skill/scripts/project_change_memory.py",
+          "symbol": "_memory_scope",
+          "anchor": "def _memory_scope(project_key, module, task_name=\"\", task_group=\"\", session_id=\"\"):",
+          "summary": "Scope legacy identities by the session identifier of any supported host and the pack's task names."
         }
       ],
       "features": [
@@ -975,7 +1049,7 @@
           "id": "regression-command-owner",
           "file": "management-skill/scripts/global_skill_regression_gate.py",
           "symbol": "command_result",
-          "anchor": "def command_result(check_id: str, target: str, command: list[str], root: Path, timeout_seconds: int, replacements: dict[str, str]) -> dict[str, object]:",
+          "anchor": "def command_result(check_id: str, target: str, command: list[str], root: Path, timeout_seconds: int, replacements: dict[str, str], host: str | None = None) -> dict[str, object]:",
           "summary": "Give every regression command a direct registered Cache owner, bind TMP beneath it, and close it after success or timeout."
         },
         {
@@ -1187,6 +1261,55 @@
           "symbol": "SkillRuntimeTests.test_system_python_can_parse_and_open_the_index",
           "anchor": "def test_system_python_can_parse_and_open_the_index(self):",
           "summary": "Open the real index with its startup dependencies on the oldest launcher."
+        },
+        {
+          "id": "install-host-layout",
+          "file": "management-skill/scripts/install_skill_pack.py",
+          "symbol": "layout_files",
+          "anchor": "def layout_files(files, layout):",
+          "summary": "Place the verified package as a flat group or a Claude Code plugin without changing Skill bytes."
+        },
+        {
+          "id": "install-host-registry",
+          "file": "management-skill/scripts/install_skill_pack.py",
+          "symbol": "register_group",
+          "anchor": "def register_group(registry, group, *, remove=False):",
+          "summary": "List or drop the shared group in Gemini's Skill registry and keep other entries as written."
+        },
+        {
+          "id": "update-host-inventory",
+          "file": "management-skill/scripts/skill_pack_update.py",
+          "symbol": "inventory",
+          "anchor": "def inventory(group):",
+          "summary": "Compare packaged bytes in either layout with the published tree, skipping Cache and the generated Claude manifest."
+        },
+        {
+          "id": "global-guidance-target",
+          "file": "management-skill/scripts/sync_global_skills.py",
+          "symbol": "global_agents_targets",
+          "anchor": "def global_agents_targets(skills_dir):",
+          "summary": "Resolve the running host's global guidance file: AGENTS.md, CLAUDE.md or GEMINI.md."
+        },
+        {
+          "id": "host-install-test",
+          "file": "management-skill/tests/test_skill_pack_update.py",
+          "symbol": "SkillPackUpdateTests.test_installer_command_places_the_same_pack_for_each_host",
+          "anchor": "def test_installer_command_places_the_same_pack_for_each_host(self):",
+          "summary": "Install and uninstall the same package for each host in an isolated home and compare it with the release."
+        },
+        {
+          "id": "gate-each-host",
+          "file": "management-skill/scripts/global_skill_regression_gate.py",
+          "symbol": "each_host_result",
+          "anchor": "def each_host_result(check_id: str, target: str, command: list[str], root: Path, timeout_seconds: int, replacements: dict[str, str]) -> dict[str, object]:",
+          "summary": "Run one catalog check as Codex, Claude Code and Gemini and name the first failing host."
+        },
+        {
+          "id": "gate-each-host-test",
+          "file": "management-skill/tests/test_global_skill_regression_gate.py",
+          "symbol": "GlobalSkillRegressionGateTests.test_unit_checks_run_once_as_each_host_and_name_the_failing_host",
+          "anchor": "def test_unit_checks_run_once_as_each_host_and_name_the_failing_host(self):",
+          "summary": "Keep every Skill's unit check in the host matrix for the source candidate."
         }
       ],
       "features": [
@@ -1295,6 +1418,22 @@
               "check": "Install inside the working directory and verify a second request reuses it."
             }
           ]
+        },
+        {
+          "id": "host-install",
+          "action": "Install, update or remove the pack for Codex, Claude Code or Gemini.",
+          "steps": [
+            "fetch-skill-pack",
+            "install-host-layout",
+            "install-skill-pack-group",
+            "install-host-registry",
+            "update-host-inventory",
+            "host-install-test",
+            "gate-each-host",
+            "gate-each-host-test"
+          ],
+          "result": "The same Skill bytes load from the host's own root, and a later update keeps that layout.",
+          "verify": "Install for each host in an isolated home, compare the inventory with the release, then uninstall and read the registry back. Run the release gate's unit checks as each host."
         }
       ]
     },

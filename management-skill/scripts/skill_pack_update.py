@@ -1,4 +1,4 @@
-"""Check the grouped Qin Codex installation on first use each local day."""
+"""Check the grouped Qin Codex installation on first use each local day, on any host."""
 
 import argparse
 import hashlib
@@ -38,14 +38,19 @@ def inventory(group):
     """Compare packaged bytes only. Never traverse runtime Cache or follow links."""
     files = {}
     folders = [group]
+    # A plugin layout keeps the same Skills under skills/ beside a manifest written at installation.
+    plugin = installer.group_layout(group) == "plugin"
+    generated = group.joinpath(*installer.CLAUDE_MANIFEST.parts[:1])
+    prefix = installer.PLUGIN_SKILLS + "/"
     while folders:
         for path in folders.pop().iterdir():
             if path.is_symlink():
                 raise ValueError(f"Linked package entry needs review: {path}")
-            if path == group / "Cache" or path.name in ("__pycache__", ".DS_Store"):
+            if path == group / "Cache" or path.name in ("__pycache__", ".DS_Store") or (plugin and path == generated):
                 continue
             if path.is_file():
-                files[path.relative_to(group).as_posix()] = git_blob(path.read_bytes())
+                relative = path.relative_to(group).as_posix()
+                files[relative[len(prefix):] if plugin and relative.startswith(prefix) else relative] = git_blob(path.read_bytes())
             elif installer.real_directory(path):
                 folders.append(path)
             else:
@@ -72,7 +77,7 @@ def parse_tree(data):
             raise ValueError("Invalid release entry")
         files[relative] = entry["sha"]
     required = {"plugin.json", SCRIPT, "management-skill/scripts/install_skill_pack.py",
-                "code-skill/scripts/hidden_process.py", *(name + "/SKILL.md" for name in SKILLS)}
+                "code-skill/scripts/hidden_process.py", "code-skill/scripts/skill_host.py", *(name + "/SKILL.md" for name in SKILLS)}
     if not required.issubset(files):
         raise ValueError("Missing required Qin Codex files")
     return files
@@ -103,7 +108,8 @@ def update_group(group, baseline):
         if inventory(destination) != current:
             raise ValueError("Installed files changed during the update")
 
-    installer.apply_pack(group.parent, PACK, package, before_replace=check_original)
+    placed = installer.layout_files(package, installer.group_layout(group))
+    installer.apply_pack(group.parent, PACK, placed, before_replace=check_original)
     if inventory(group) != expected:
         raise ValueError("Installed files do not match the checked release")
     return "updated", fingerprint(expected)
@@ -202,12 +208,23 @@ def legacy_hook_registered(home, *, remove=False):
     return False
 
 
+def owned_group():
+    """Find the grouped installation that holds this file, on any host and in either layout."""
+    here = Path(__file__).resolve()
+    roots = dict.fromkeys(installer.skills_root(host) / PACK for host in installer.HOSTS)
+    for group in (GROUP, *roots):
+        if here in (group / SCRIPT, group / installer.PLUGIN_SKILLS / SCRIPT):
+            return group
+    return None
+
+
 def on_use():
     """Only a grouped Skill may update its own installation."""
-    if os.environ.get("QIN_SKILLS_OFFLINE") == "1" or Path(__file__).resolve() != GROUP / SCRIPT:
+    group = None if os.environ.get("QIN_SKILLS_OFFLINE") == "1" else owned_group()
+    if group is None:
         return
     today = date.today()
-    if last_check(GROUP).get("day") != today.isoformat() and check_daily(GROUP, today) == "updated":
+    if last_check(group).get("day") != today.isoformat() and check_daily(group, today) == "updated":
         print("updated")
 
 
@@ -224,11 +241,14 @@ def main():
     try:
         if args.action == "use":
             return on_use()
+        group = owned_group() or GROUP
         if args.action == "check":
-            print(check_daily(GROUP, date.today()))
+            print(check_daily(group, date.today()))
             return
-        registered = legacy_hook_registered(home, remove=args.action == "disable")
-        print(json.dumps({"trigger": "first_use", "registered": registered, "last_check": last_check(GROUP)}))
+        # Only Codex ever had the session registration. A plugin layout belongs to another host.
+        codex_group = installer.group_layout(group) == "flat"
+        registered = legacy_hook_registered(home, remove=args.action == "disable") if codex_group else False
+        print(json.dumps({"trigger": "first_use", "registered": registered, "last_check": last_check(group)}))
     except ERRORS as error:
         if args.action == "use":
             print(f"Qin Codex update skipped: {error}", file=sys.stderr)

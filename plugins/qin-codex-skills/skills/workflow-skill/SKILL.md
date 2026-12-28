@@ -5,7 +5,7 @@ description: "Use for any Git repository edit, immediate scoped commits and push
 
 # Workflow
 
-Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
+Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure. On Claude Code or Gemini, apply the [host switch](../code-skill/references/skill-host-switch.md).
 
 Before editing any Git repository, check [branch ownership](#git-branch-ownership). An edit request includes [immediate commit and push](#immediate-commit-and-push) even when the user never mentions Git. Use [linear updates](#linear-local-updates) for integration, including merge requests.
 
@@ -29,7 +29,7 @@ Use [bounded text and log reading](references/text-and-log-reading.md) for long 
 
 ## Browser testing
 
-For any browser-based test, prefer the Codex or ChatGPT built-in browser surface. Use a named external browser only when the user explicitly requests that browser. If the built-in browser is unavailable, record that limitation and do not silently switch browsers or present a fallback as equivalent evidence. Keep task-created browser surfaces hidden unless the user asks to show them; retain user-opened and shared surfaces.
+For any browser-based test, prefer the Codex or ChatGPT built-in browser surface. On Claude Code or Gemini, that surface is the built-in browser in the [host switch](../code-skill/references/skill-host-switch.md#values-that-differ). Use a named external browser only when the user explicitly requests that browser. If the built-in browser is unavailable, record that limitation and do not silently switch browsers or present a fallback as equivalent evidence. Keep task-created browser surfaces hidden unless the user asks to show them; retain user-opened and shared surfaces.
 
 ## Keep work moving
 

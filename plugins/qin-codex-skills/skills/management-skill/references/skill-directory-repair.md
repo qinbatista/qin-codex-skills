@@ -6,6 +6,7 @@ Apply when installing or maintaining Skills, or when an active task encounters a
 
 - User Skills belong in `~/.agents/skills`; resolve the native home directory independently of `CODEX_HOME`.
 - Project Skills belong in `PROJECT/.agents/skills`. Preserve project scope; never promote them to the user's global directory during migration.
+- On Claude Code, user Skills belong in `~/.claude/skills` and host-discovered project Skills in `PROJECT/.claude/skills`. Gemini uses the Codex locations. See the [host switch](../../code-skill/references/skill-host-switch.md#values-that-differ). The legacy roots below exist only on Codex, and the repair helper works on the Codex roots from any host.
 - Codex configuration, global `AGENTS.md`, built-in `.system` resources, and plugin-managed resources retain their own locations. Legacy read-only history, isolated test fixtures, and deliberately frozen snapshots are not active installation defaults.
 
 Read project instructions and existing changes before editing. Search maintained installers, path resolvers, wrappers, manifests, executable examples, and instructions for `.codex/skills`, `CODEX_HOME/skills`, and paths assembled from a Codex home variable. Inspect each use instead of replacing every `.codex` string. Avoid generated caches, dependencies, private memory, and historical evidence.

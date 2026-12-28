@@ -145,8 +145,10 @@ class ObsidianVaultSetupTests(unittest.TestCase):
     def test_refuses_codex_and_project_locations(self):
         logical_root = Path.home() / "Documents" / "vault-location-fixture"
         project = logical_root / "project"
-        targets = ((logical_root / "codex" / "memory", None), (project / "vault", project), (logical_root / "Cache" / "vault", None))
-        with mock.patch.dict(os.environ, {"CODEX_HOME": str(logical_root / "codex")}, clear=False):
+        targets = ((logical_root / "codex" / "memory", None), (logical_root / "claude" / "memory", None), (logical_root / "parent" / ".gemini" / "memory", None),
+                   (project / "vault", project), (logical_root / "Cache" / "vault", None))
+        hosts = {"CODEX_HOME": str(logical_root / "codex"), "CLAUDE_CONFIG_DIR": str(logical_root / "claude"), "GEMINI_CLI_HOME": str(logical_root / "parent")}
+        with mock.patch.dict(os.environ, hosts, clear=False):
             with mock.patch.object(SETUP, "_guard_location", side_effect=self.real_location_guard):
                 with mock.patch.object(SETUP, "_memory_vault", side_effect=AssertionError("unsafe location must fail before vault access")):
                     for target, project_root in targets:

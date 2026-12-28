@@ -24,7 +24,8 @@ class UserSkillRootRepairTests(unittest.TestCase):
         self.legacy = self.codex / "skills"
         self.official = self.home / ".agents" / "skills"
         self.backups = self.home / ".agents" / "skill-migration-backups"
-        environment = mock.patch.dict(os.environ, {"CODEX_HOME": str(self.codex)})
+        # The legacy root exists only on Codex, so these cases pin that host.
+        environment = mock.patch.dict(os.environ, {"CODEX_HOME": str(self.codex), "QIN_SKILL_HOST": "codex"})
         environment.start()
         self.addCleanup(environment.stop)
         home = mock.patch.object(Path, "home", return_value=self.home)
@@ -233,6 +234,16 @@ class UserSkillRootRepairTests(unittest.TestCase):
         with mock.patch.object(INSTALLER, "repair_legacy_user_skills", side_effect=AssertionError("custom targets must not inspect the user legacy root")), mock.patch("builtins.print"):
             INSTALLER.deploy(repository, self.root / "isolated" / "skills")
         self.assertEqual((legacy / "SKILL.md").read_text(encoding="utf-8"), "new legacy data")
+
+    def test_default_deploy_for_another_host_leaves_the_codex_legacy_root(self):
+        repository = Path(__file__).resolve().parents[2]
+        legacy = self.skill(self.legacy, "code-skill", "codex legacy data")
+        claude_root = self.home / ".claude" / "skills"
+        with mock.patch.dict(os.environ, {"QIN_SKILL_HOST": "claude", "CLAUDE_CONFIG_DIR": ""}), mock.patch.object(INSTALLER, "OFFICIAL_USER_SKILLS_DIRECTORY", claude_root), mock.patch("builtins.print"):
+            INSTALLER.deploy(repository, claude_root)
+        self.assertEqual((legacy / "SKILL.md").read_text(encoding="utf-8"), "codex legacy data")
+        self.assertTrue((claude_root / "code-skill" / "SKILL.md").is_file())
+        self.assertFalse(self.official.exists())
 
     def test_default_deploy_rejects_linked_ancestor_before_any_external_write(self):
         repository = Path(__file__).resolve().parents[2]

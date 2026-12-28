@@ -2,6 +2,7 @@ import importlib.util
 import contextlib
 import io
 import json
+import os
 import re
 import sys
 import tempfile
@@ -17,6 +18,8 @@ from unittest import mock
 from test_project_cache_artifact_policy import ProjectCacheTestCase
 
 
+# These cases pin the Codex row; code-skill/tests/test_skill_host.py covers the other hosts.
+os.environ["QIN_SKILL_HOST"] = "codex"
 MODULE_PATH = Path(__file__).resolve().parents[1] / "scripts" / "sync_global_skills.py"
 MODULE_SPEC = importlib.util.spec_from_file_location("sync_global_skills", MODULE_PATH)
 sync_global_skills = importlib.util.module_from_spec(MODULE_SPEC)
@@ -1319,8 +1322,23 @@ with publisher.temporary_workspace("check-") as directory:
     def test_codex_home_fallback_is_independent_of_the_skill_root(self):
         with mock.patch.dict(sync_global_skills.os.environ, {"CODEX_HOME": ""}):
             expected = (Path.home() / ".codex").absolute()
-            self.assertEqual(sync_global_skills.codex_home(), expected)
+            self.assertEqual(sync_global_skills.host_home(), expected)
             self.assertEqual(sync_global_skills.global_agents_targets(Path("unrelated-skills")), [expected / "AGENTS.md"])
+
+    def test_each_host_selects_its_own_guidance_file_and_skills_root(self):
+        home = Path.home()
+        expected = {
+            "codex": (home / ".codex" / "AGENTS.md", home / ".agents" / "skills"),
+            "claude": (home / ".claude" / "CLAUDE.md", home / ".claude" / "skills"),
+            "gemini": (home / ".gemini" / "GEMINI.md", home / ".agents" / "skills"),
+        }
+        self.addCleanup(setattr, sync_global_skills, "OFFICIAL_USER_SKILLS_DIRECTORY", sync_global_skills.OFFICIAL_USER_SKILLS_DIRECTORY)
+        with mock.patch.dict(sync_global_skills.os.environ, {"CODEX_HOME": "", "CLAUDE_CONFIG_DIR": "", "GEMINI_CLI_HOME": ""}):
+            for host, (guidance, skills) in expected.items():
+                with self.subTest(host=host):
+                    sync_global_skills.select_host(host)
+                    self.assertEqual(sync_global_skills.global_agents_targets(Path("unrelated-skills")), [guidance.absolute()])
+                    self.assertEqual(Path(sync_global_skills.OFFICIAL_USER_SKILLS_DIRECTORY), skills)
 
     def test_startup_only_install_preserves_other_guidance_and_is_idempotent(self):
         target = self.codex_root / "AGENTS.md"

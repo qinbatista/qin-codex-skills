@@ -1,0 +1,65 @@
+# Skill host switch
+
+The eight Skills are the same files on Codex, Claude Code and Gemini, which covers Gemini CLI and Antigravity. Their text names Codex. On another host, read "Codex" as the running host and take each host-specific value from that host's column below. Every rule, helper, output and report that this page does not list is identical on all three hosts.
+
+## Select the host
+
+[skill_host.py](../scripts/skill_host.py) owns the table. It selects one row in this order:
+
+1. `QIN_SKILL_HOST` set to `codex`, `claude` or `gemini`.
+2. The host home that contains the running script.
+3. A host marker in the environment: `CLAUDECODE` for Claude Code or `GEMINI_CLI` for Gemini.
+4. Codex.
+
+From the Skills root, `python3 -IB code-skill/scripts/skill_host.py` prints the selected row and `--host NAME` prints another one. Helpers that write a host location accept the same `--host` option. The installer carries its own copy of the installation rows because it also runs before any Skill is installed.
+
+## Values that differ
+
+| Item | Codex | Claude Code | Gemini |
+| --- | --- | --- | --- |
+| Configuration home | `CODEX_HOME`, default `~/.codex` | `CLAUDE_CONFIG_DIR`, default `~/.claude` | `~/.gemini`. `GEMINI_CLI_HOME` names its parent folder |
+| User Skills root | `~/.agents/skills` | `~/.claude/skills` | `~/.agents/skills` |
+| Installed pack | `<root>/qin-codex-skills/<skill>/` | `<root>/qin-codex-skills/skills/<skill>/`, loaded as one plugin through the generated `.claude-plugin/plugin.json` | The Codex folder, listed in `~/.gemini/config/skills.json` |
+| Project Skills the host discovers | `.agents/skills` | `.claude/skills` | `.agents/skills` |
+| Global guidance file | `AGENTS.md`. A non-empty `AGENTS.override.md` shadows it | `CLAUDE.md` | `GEMINI.md` |
+| Project root guidance | `AGENTS.md` | `AGENTS.md`. A project `CLAUDE.md` imports it with `@AGENTS.md` | `AGENTS.md`. Gemini CLI reads it once `context.fileName` lists it |
+| Routing required in every project | `developer_instructions` in `config.toml` | The same paragraph in global `CLAUDE.md` | The same paragraph in global `GEMINI.md` |
+| Explicit Skill call | `$code-skill`, or `$qin-codex-skills:code-skill` for the plugin | `/qin-codex-skills:code-skill` | Name the Skill in the request |
+| Session identifier | `CODEX_THREAD_ID` or `CODEX_SESSION_ID` | `CLAUDE_CODE_SESSION_ID` | `GEMINI_SESSION_ID` |
+| Built-in browser | Codex or ChatGPT built-in browser | Browser pane of the Claude desktop app | Antigravity browser agent |
+| Project and chat inventory | Codex task tools such as `list_projects` and `list_threads` | Session tools of the Claude app | Conversation tools of the Gemini app |
+| Isolated evaluation run | `codex exec` with `--ignore-user-config --ignore-rules` | `claude -p --bare --no-session-persistence` | `gemini -p`, or `agy -p` for Antigravity |
+| Earlier user Skills root | `$CODEX_HOME/skills` | None | None |
+| Retired session hook | `hooks.json` in the Codex home | None | None |
+
+When the running host lacks one of these tools, apply the rule the Skill already gives for an unavailable tool: record the limit and report the step as pending.
+
+## Names that stay the same
+
+The pack keeps one name for each of its own identifiers on every host:
+
+- The pack name `qin-codex-skills` and the memory owner `Global Codex Skills`.
+- The environment variables `CODEX_PROJECT_CACHE_ROOT`, `CODEX_OBSIDIAN_VAULT`, `CODEX_TASK_NAME` and `CODEX_TASK_GROUP`.
+- The `.codex-task-resource-*.json` ledgers, `codex/<task>` branch names and the marker comments in generated files.
+- The wording of helper messages.
+
+## Rules that cover every host
+
+These rules protect all three hosts at once, whichever one is running:
+
+- Task Cache and final outputs stay outside every host's storage: `.codex`, `.agents`, `.claude` and `.gemini`.
+- The memory vault stays outside every host home.
+- Whole-computer Cache discovery skips those folders.
+- Task scope accepts any host's session identifier.
+- Ablation audits treat every host's user configuration as out of condition.
+
+## Change every host together
+
+A Skill edit made on one host ships to all three, so finish it for all three:
+
+- Add a path, setting or tool that differs as one value in every row of `HOSTS`, then read it from there. Mirror it in the installer's rows and in the table above.
+- Run the affected tests once per host by setting `QIN_SKILL_HOST` to `codex`, `claude` and `gemini`.
+- The host guard test in Code's source tests fails when the rows differ in shape, a Skill entry drops this page or a script names a host location outside the owner.
+- The release gate runs every Skill's tests as each host before publication.
+
+Helpers that read Codex's own files do the same work from any host and need a Codex home to act on. They are the auth profile tools, the Codex SQLite reader and the repair of the earlier user Skills root.

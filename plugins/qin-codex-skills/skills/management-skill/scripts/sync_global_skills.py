@@ -21,6 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "workflow-skill" / "scripts"))
 from check_linear_history import check_linear_history
 from task_artifact_paths import RUN_NAME_RE, resolve_task_artifact_root, task_artifact_scope, validate_task_directory, verify_cache_git
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
+import skill_host
 
 
 # Kept self-contained because this installer also runs before skills are downloaded.
@@ -160,7 +162,8 @@ AI_INDEX_STARTUP_END = "<!-- /qin-ai-index-startup -->"
 INLINE_CLOSEOUT_START = "<!-- qin-inline-closeout -->"
 INLINE_CLOSEOUT_END = "<!-- /qin-inline-closeout -->"
 LEGACY_CLOSEOUT_PREFIXES = ("After the main result and real in-task verification complete, use one authorized visible projectless Ending ", "For every identifiable project task, including ordinary questions and source investigations, complete the current-project cleanup checkpoint, AI-index check and scoped Obsidian memory closeout in the originating chat.")
-OFFICIAL_USER_SKILLS_DIRECTORY = Path.home() / ".agents" / "skills"
+# The running host selects its user Skill root; Codex and Gemini share ~/.agents/skills.
+OFFICIAL_USER_SKILLS_DIRECTORY = skill_host.user_skills_root()
 INSTALL_TRANSACTION_PREFIX = ".qin-codex-install-"
 INSTALL_MANIFEST_NAME = "install-transaction.json"
 INSTALL_LOCK_NAME = ".qin-codex-install.lock"
@@ -810,12 +813,16 @@ def merge_ai_index_startup(existing, rule):
     return existing[:start] + rule + existing[end:]
 
 
+def global_override_shadows():
+    """Only a host that reads an override file can have its global guidance shadowed."""
+    override = skill_host.global_override_path()
+    return override is not None and os.path.lexists(override) and (not override.is_file() or override.is_symlink() or bool(override.read_text(encoding="utf-8").strip()))
+
+
 def ai_index_startup_status(source_dir):
-    root = codex_home()
-    override = root / "AGENTS.override.md"
-    if os.path.lexists(override) and (not override.is_file() or override.is_symlink() or override.read_text(encoding="utf-8").strip()):
+    if global_override_shadows():
         return "shadowed_by_global_override"
-    target = root / "AGENTS.md"
+    target = global_agents_targets(None)[0]
     if not target.is_file() or target.is_symlink():
         return "missing_global_entry"
     return "ready" if ai_index_startup_rule(source_dir) in target.read_text(encoding="utf-8") else "startup_rule_missing_or_stale"
@@ -845,11 +852,9 @@ def merge_inline_closeout(existing, rule):
 
 
 def inline_closeout_status(source_dir):
-    root = codex_home()
-    override = root / "AGENTS.override.md"
-    if os.path.lexists(override) and (not override.is_file() or override.is_symlink() or override.read_text(encoding="utf-8").strip()):
+    if global_override_shadows():
         return "shadowed_by_global_override"
-    target = root / "AGENTS.md"
+    target = global_agents_targets(None)[0]
     if not target.is_file() or target.is_symlink():
         return "missing_global_entry"
     existing = target.read_text(encoding="utf-8")
@@ -858,14 +863,25 @@ def inline_closeout_status(source_dir):
     return "ready" if inline_closeout_rule(source_dir) in existing else "inline_closeout_rule_missing_or_stale"
 
 
-def codex_home():
-    """Resolve Codex configuration independently from the user Skill directory."""
-    return lexical_absolute_path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+def host_row():
+    return skill_host.HOSTS[skill_host.current_host()]
+
+
+def select_host(name):
+    """Bind this run to one host row before any host-dependent location is resolved."""
+    global OFFICIAL_USER_SKILLS_DIRECTORY
+    os.environ[skill_host.HOST_ENVIRONMENT] = name
+    OFFICIAL_USER_SKILLS_DIRECTORY = skill_host.user_skills_root(name)
+
+
+def host_home():
+    """Resolve the running host's configuration independently from the user Skill directory."""
+    return lexical_absolute_path(skill_host.host_home())
 
 
 def global_agents_targets(skills_dir):
-    """Keep the existing call signature; Skills do not own Codex instructions."""
-    return [codex_home() / "AGENTS.md"]
+    """Keep the existing call signature; Skills do not own the host's always-loaded instructions."""
+    return [lexical_absolute_path(skill_host.global_guidance_path())]
 
 
 def legacy_global_agents_targets(skills_dir):
@@ -879,7 +895,7 @@ def legacy_global_agents_targets(skills_dir):
 
 
 def global_agents_backup_root(skills_dir):
-    return codex_home() / GLOBAL_AGENTS_BACKUP_DIRECTORY
+    return host_home() / GLOBAL_AGENTS_BACKUP_DIRECTORY
 
 
 def global_agents_target_matches(target, expected_text):
@@ -913,7 +929,7 @@ def load_global_agents_backup(skills_dir, backup_id):
 
 def _write_global_agents_target(target, rendered):
     target.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary_name = tempfile.mkstemp(prefix=".AGENTS.md.", suffix=".temp", dir=target.parent)
+    descriptor, temporary_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".temp", dir=target.parent)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             handle.write(rendered)
@@ -1017,9 +1033,9 @@ def global_agents_parity(source_dir, skills_dir):
     different = [str(target) for target in targets if target.is_file() and target.read_text(encoding="utf-8") != expected]
     target = targets[0]
     if missing:
-        reason = f"global AGENTS.md is missing: {', '.join(missing)}"
+        reason = f"global {target.name} is missing: {', '.join(missing)}"
     elif different:
-        reason = f"global AGENTS.md differs from the installed Task Lifecycle asset: {', '.join(different)}"
+        reason = f"global {target.name} differs from the installed Task Lifecycle asset: {', '.join(different)}"
     else:
         reason = None
     return {
@@ -1440,10 +1456,10 @@ def provisional_installation_transaction(source_dir, skills_dir):
                 restore_installation_or_raise(snapshot, installation_error)
             cleanup_installation_workspace(transaction_root)
             if not bundle_prepared:
-                raise RuntimeError(f"Installation source bytes could not be materialized safely before replacement. Codex must repair the source and retry automatically. Failure: {installation_error}") from installation_error
+                raise RuntimeError(f"Installation source bytes could not be materialized safely before replacement. {host_row()['label']} must repair the source and retry automatically. Failure: {installation_error}") from installation_error
             if snapshot is None:
-                raise RuntimeError(f"A recoverable backup or safe exact-target write could not be prepared; no managed target was replaced. Codex must resolve the mechanical blocker and retry automatically. Failure: {installation_error}") from installation_error
-            raise RuntimeError(f"The provisional transaction failed after capturing {captured_count} target(s) and replacing {installed_count} target(s); the previous installation was restored. Codex must repair the maintained source and reinstall without asking the user to run a gate. Failure: {installation_error}") from installation_error
+                raise RuntimeError(f"A recoverable backup or safe exact-target write could not be prepared; no managed target was replaced. {host_row()['label']} must resolve the mechanical blocker and retry automatically. Failure: {installation_error}") from installation_error
+            raise RuntimeError(f"The provisional transaction failed after capturing {captured_count} target(s) and replacing {installed_count} target(s); the previous installation was restored. {host_row()['label']} must repair the maintained source and reinstall without asking the user to run a gate. Failure: {installation_error}") from installation_error
         cleanup_installation_workspace(transaction_root)
 
 
@@ -1462,14 +1478,14 @@ def deploy(source_dir, skills_dir):
         installed_names, installed_agents = install_managed_skills(snapshot)
         print_lines("Replaced managed repository Skills in the local global Skill directory:", installed_names)
         if installed_agents:
-            print(f"Replaced {installed_agents} explicit global AGENTS.md target(s) with the repository Task Lifecycle contract.")
-    print("Preserved user global AGENTS.md files; use install-global-agents for an explicit, recoverable template installation.")
+            print(f"Replaced {installed_agents} explicit global {host_row()['global_guidance']} target(s) with the repository Task Lifecycle contract.")
+    print(f"Preserved user global {host_row()['global_guidance']} files; use install-global-agents for an explicit, recoverable template installation.")
     print("Installation complete: consumer install/update replaced the published managed source without rerunning validation gates.")
     if skills_dir == lexical_absolute_path(OFFICIAL_USER_SKILLS_DIRECTORY):
         startup_status = ai_index_startup_status(source_dir)
         print(f"AI-index startup activation: {startup_status}. Skill installation alone does not reload instructions in existing sessions.")
         if startup_status != "ready":
-            print("Mandatory startup reminders are pending. Explicitly install the preserved startup block with install-global-agents --source-dir SOURCE --startup-only; resolve a global override first if reported. Start a new Codex session to load it.")
+            print(f"Mandatory startup reminders are pending. Explicitly install the preserved startup block with install-global-agents --source-dir SOURCE --startup-only; resolve a global override first if reported. Start a new {host_row()['label']} session to load it.")
         closeout_status = inline_closeout_status(source_dir)
         print(f"Inline closeout activation: {closeout_status}.")
         if closeout_status != "ready":
@@ -1479,7 +1495,11 @@ def deploy(source_dir, skills_dir):
 
 
 def repair_legacy_user_skills(skills_dir, source_dir, installed_names):
-    legacy = codex_home() / "skills"
+    legacy = skill_host.legacy_skills_root()
+    if legacy is None:
+        # Only Codex had an earlier Skill root inside its configuration home.
+        return
+    legacy = lexical_absolute_path(legacy)
     try:
         legacy.lstat()
     except FileNotFoundError:
@@ -1999,7 +2019,8 @@ def sync(repository, skills_dir, message):
 def main():
     parser = argparse.ArgumentParser(description="Sync user global Codex skills with GitHub without putting .git in ~/.agents/skills.")
     parser.add_argument("--repo", default=DEFAULT_REPOSITORY)
-    parser.add_argument("--skills-dir", type=Path, default=OFFICIAL_USER_SKILLS_DIRECTORY)
+    parser.add_argument("--host", choices=skill_host.host_names(), help="Agent host whose Skill root and global guidance apply. Defaults to the detected host, then Codex")
+    parser.add_argument("--skills-dir", type=Path)
     subparsers = parser.add_subparsers(dest="command", required=True)
     sync_parser = subparsers.add_parser("sync")
     sync_parser.add_argument("--message", default="Sync global Codex skills")
@@ -2032,6 +2053,10 @@ def main():
     push_parser.add_argument("--include-path", action="append", default=[], help="Exact task-owned source file to commit; repeat for each file, including generated README changes. Existing commits may be pushed without selecting files.")
     push_parser.add_argument("--include-commit", action="append", default=[], help="Exact full hash of a preexisting task-owned local commit authorized for delivery; repeat for each unpushed commit.")
     args = parser.parse_args()
+    if args.host:
+        select_host(args.host)
+    if args.skills_dir is None:
+        args.skills_dir = OFFICIAL_USER_SKILLS_DIRECTORY
     if args.command == "sync":
         sync(args.repo, args.skills_dir, args.message)
         announce_memory_vault(args.skills_dir)
@@ -2051,7 +2076,7 @@ def main():
             print_lines("Repository source differs from deployed global skills:", deployment_differences)
         else:
             print("Repository source skills match the deployed global skills.")
-        print("User global AGENTS.md files are intentionally outside ordinary deployment parity.")
+        print(f"User global {host_row()['global_guidance']} files are intentionally outside ordinary deployment parity.")
         push(args.repo, source_dir, "Update global Codex skills", True, status_skills_dir)
         if deployment_differences:
             raise SystemExit(1)

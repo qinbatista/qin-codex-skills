@@ -14,6 +14,7 @@ from project_change_memory import DEFAULT_VAULT, _obsidian_config_paths, _resolv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
 from hidden_process import hidden_process_options
+import skill_host
 
 
 GENERATOR_URL = "https://github.com/qinbatista/qin-llm-wiki.git"
@@ -52,9 +53,11 @@ def _guard_location(target, project_root):
     if target.is_symlink():
         raise ValueError("memory vault target must not be a symlink")
     resolved = target.resolve(strict=False)
-    codex_root = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser().resolve()
-    if resolved == codex_root or resolved.is_relative_to(codex_root):
-        raise ValueError("memory vault must be outside Codex local folders")
+    # The vault is shared by every host, so no host's local folder may hold it.
+    for home in skill_host.all_host_homes():
+        host_root = home.expanduser().resolve()
+        if resolved == host_root or resolved.is_relative_to(host_root):
+            raise ValueError("memory vault must be outside Codex local folders")
     if any(part.casefold() == "cache" for part in resolved.parts):
         raise ValueError("memory vault must be outside Cache folders")
     if project_root is not None:

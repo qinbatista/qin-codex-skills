@@ -5,7 +5,7 @@ description: "Scope, resume and close project tasks. Identify the requested outc
 
 # Task Analyze
 
-Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
+Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure. On Claude Code or Gemini, apply the [host switch](../code-skill/references/skill-host-switch.md).
 
 Read the request and [matching Qin Skills](references/global-skill-routing.md). Apply required startup and source-owner gates before project discovery or scoped memory recall.
 

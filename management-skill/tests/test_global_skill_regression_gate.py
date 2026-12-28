@@ -10,6 +10,8 @@ from pathlib import Path
 from unittest import mock
 
 
+# These cases pin the Codex row; code-skill/tests/test_skill_host.py covers the other hosts.
+os.environ["QIN_SKILL_HOST"] = "codex"
 MODULE_PATH = Path(__file__).resolve().parents[1] / "scripts" / "global_skill_regression_gate.py"
 MODULE_SPEC = importlib.util.spec_from_file_location("global_skill_regression_gate", MODULE_PATH)
 GATE = importlib.util.module_from_spec(MODULE_SPEC)
@@ -116,6 +118,34 @@ class GlobalSkillRegressionGateTests(unittest.TestCase):
             result = GATE.command_result("zero", "source", ["test"], PROJECT_ROOT, 1, {})
         self.assertEqual(result["status"], "fail")
         self.assertEqual((result["test_count"], result["passed_count"]), (0, 0))
+
+    def test_unit_checks_run_once_as_each_host_and_name_the_failing_host(self):
+        catalog = GATE.load_catalog(PROJECT_ROOT)
+        matrix = {check["id"] for check in catalog["checks"] if check.get("each_host") == ["source"]}
+        self.assertEqual(matrix, {f"{name}-units" for name in ("prompt", "code", "project-memory", "verify", "optimization", "management", "workflow")})
+        self.assertEqual(set(next(item for item in catalog["capabilities"] if item["id"] == "host-parity")["checks"]), matrix)
+        check = {"id": "units", "kind": "command", "each_host": ["source"], "command": ["test"]}
+        roots = {"source": PROJECT_ROOT, "deployed": PROJECT_ROOT}
+        seen = []
+        native_run = subprocess.run
+        def execute(command, **kwargs):
+            if command != ["test"]:
+                return native_run(command, **kwargs)
+            seen.append(kwargs["env"]["QIN_SKILL_HOST"])
+            failed = seen[-1] == broken
+            return subprocess.CompletedProcess(command, int(failed), stdout="", stderr="Ran 2 tests\n" + ("FAILED\n" if failed else "OK\n"))
+        with mock.patch.object(GATE, "verify_cache_git"), mock.patch.object(GATE.subprocess, "run", side_effect=execute):
+            broken = ""
+            passed = GATE.run_check(check, "source", PROJECT_ROOT, PROJECT_ROOT, roots, [])
+            self.assertEqual(seen, ["codex", "claude", "gemini"])
+            self.assertEqual((passed["status"], passed["test_count"], passed["passed_count"], passed["hosts"]), ("pass", 6, 6, seen))
+            seen.clear()
+            broken = "claude"
+            failed = GATE.run_check(check, "source", PROJECT_ROOT, PROJECT_ROOT, roots, [])
+            self.assertEqual((failed["status"], failed["host"], seen), ("fail", "claude", ["codex", "claude"]))
+            seen.clear()
+            GATE.run_check(check, "deployed", PROJECT_ROOT, PROJECT_ROOT, roots, [])
+            self.assertEqual(seen, ["codex"])
 
     def test_attestation_rejects_a_stale_watched_file(self):
         with tempfile.TemporaryDirectory() as temp_dir:

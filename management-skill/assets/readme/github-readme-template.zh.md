@@ -1,6 +1,6 @@
 # qin-codex-skills
 
-This repository maintains eight reusable global Codex Skills for general software work.
+This repository maintains eight reusable global Codex Skills for general software work. They work the same way on Codex, Claude Code and Gemini.
 
 ## Install the global Skill pack
 
@@ -20,7 +20,15 @@ For manual setup, save [install_skill_pack.py](https://raw.githubusercontent.com
 | macOS or Linux | `python3 -B install_skill_pack.py install qin-codex-skills` |
 | Windows PowerShell | `py -3 -B install_skill_pack.py install qin-codex-skills` |
 
-Check `~/.agents/skills/qin-codex-skills/<skill>/SKILL.md` and select `$code-skill` in Codex. `install_skill_pack.py update qin-codex-skills` replaces the whole directory from the published package. `install_skill_pack.py uninstall qin-codex-skills` removes the pack. [Installation checks](management-skill/assets/readme/examples.md#check-an-installation-and-publish-source) · [Codex Skill discovery](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+The installer selects the running agent. Add `--host codex`, `--host claude` or `--host gemini` to choose one.
+
+| Agent | Installed Skill | Select it with |
+| --- | --- | --- |
+| Codex | `~/.agents/skills/qin-codex-skills/<skill>/SKILL.md` | `$code-skill` |
+| Claude Code | `~/.claude/skills/qin-codex-skills/skills/<skill>/SKILL.md` | `/qin-codex-skills:code-skill` |
+| Gemini | The Codex folder, listed in `~/.gemini/config/skills.json` | The Skill name |
+
+[Host differences](code-skill/references/skill-host-switch.md) are listed in one table. `install_skill_pack.py update qin-codex-skills` replaces the whole directory from the published package. `install_skill_pack.py uninstall qin-codex-skills` removes the pack. [Installation checks](management-skill/assets/readme/examples.md#check-an-installation-and-publish-source) · [Codex Skill discovery](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
 
 Grouped Skills [check for updates](management-skill/references/skill-pack-updates.md) on first use each local day. Opening or resuming Codex leaves unused packs alone. An unchanged pack stays in place. For an older install, run the current installer’s `update qin-codex-skills` once after saving local edits.
 

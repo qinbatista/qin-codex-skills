@@ -19,6 +19,7 @@ from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
 from hidden_process import hidden_process_options
+import skill_host
 
 
 DEFAULT_STORE = Path.home() / ".codex" / "project-change-memory"
@@ -71,7 +72,7 @@ def _task_group_key(project_key, task_group="", task_name=""):
 
 def _memory_scope(project_key, module, task_name="", task_group="", session_id=""):
     """Preserve legacy scope identities without reading the chat transcript."""
-    session_candidates = (session_id, os.environ.get("CODEX_THREAD_ID"), os.environ.get("CODEX_SESSION_ID"))
+    session_candidates = (session_id, *(os.environ.get(name) for name in skill_host.session_environment_names()))
     resolved_session_id = next((value.strip().lower() for value in session_candidates if isinstance(value, str) and re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", value.strip(), re.IGNORECASE)), "")
     active_task_name = task_name or os.environ.get("CODEX_TASK_NAME", "")
     active_task_group = task_group or os.environ.get("CODEX_TASK_GROUP", "")
@@ -505,7 +506,10 @@ class ProjectOwnerRegistryUnavailable(ValueError):
 def _companion_project_owner_paths(home):
     home = home.resolve()
     documents = home / "Documents"
-    catalog = home / ".agents" / "skills" / COMPANION_OWNER_FILE
+    # Each host installs the companion in its own root and layout; the Codex-shared root is read first.
+    pack, *rest = COMPANION_OWNER_FILE.parts
+    candidates = skill_host.installed_pack_files(pack, Path(*rest), home)
+    catalog = next((path for path in candidates if path.exists() or path.is_symlink()), candidates[0])
     try:
         if catalog.resolve() != catalog or not catalog.is_file() or catalog.stat().st_size > 65536:
             return ()

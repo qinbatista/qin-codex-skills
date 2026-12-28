@@ -8,9 +8,17 @@ import json
 import os
 import shutil
 import stat
+import sys
 import uuid
 from contextlib import ExitStack
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
+import skill_host
+
+# Only Codex had a user Skill root inside its configuration home, so the repair
+# always reads the Codex row, whichever host runs it.
+LEGACY_HOST = "codex"
 
 
 def checked_path(path):
@@ -133,8 +141,8 @@ def repair_skill(source, target, backups, installer, *, apply, authoritative_sou
 
 
 def repair_user_skill_root(*, legacy_root=None, official_root=None, backup_root=None, project_root=None, apply=False, source_dir=None, authoritative_names=()):
-    legacy = Path(legacy_root) if legacy_root is not None else Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "skills"
-    official = Path(official_root) if official_root is not None else Path.home() / ".agents" / "skills"
+    legacy = Path(legacy_root) if legacy_root is not None else skill_host.legacy_skills_root(LEGACY_HOST)
+    official = Path(official_root) if official_root is not None else skill_host.user_skills_root(LEGACY_HOST)
     result = {"status": "unchanged", "apply": apply, "legacy_root": str(legacy), "official_root": str(official), "entries": []}
     try:
         if project_root is not None:
