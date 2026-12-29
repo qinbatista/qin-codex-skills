@@ -1,4 +1,4 @@
-"""Install a published Qin Skill pack into one user-global directory.
+"""Install the published Qin Codex Skill pack into one user-global directory.
 
 The pack is the same on every host. HOSTS selects where the host loads it from.
 """
@@ -20,7 +20,7 @@ from datetime import date
 from pathlib import Path, PurePosixPath
 
 
-PACKS = ("qin-codex-skills", "qin-unity-skills")
+PACKS = ("qin-codex-skills",)
 SOURCE_ARCHIVE = "https://codeload.github.com/qinbatista/{pack}/zip/refs/heads/master"
 SKILL_FOLDERS = {"agents", "assets", "references", "scripts"}
 OMITTED_NAMES = {"agents.md", "ai-index", "cache", "local", "readme", "test", "tests", "__pycache__"}
@@ -317,16 +317,9 @@ def record_installation(group, pack, files):
     """Trust only the downloaded package and count the explicit install as today's check."""
     data = group / "Cache" / "skill-updates"
     state = data / "daily.sqlite3"
-    installer = data / "install_skill_pack.py"
-    if any(path.is_symlink() for path in (group, group / "Cache", data, state, installer)):
+    if any(path.is_symlink() for path in (group, group / "Cache", data, state)):
         raise ValueError("Linked update path needs review")
     data.mkdir(parents=True, exist_ok=True)
-    if pack == "qin-unity-skills":
-        # Unity also works on machines that have never installed Qin Codex.
-        with tempfile.TemporaryDirectory(dir=data) as stage:
-            copy = Path(stage) / installer.name
-            copy.write_bytes(Path(__file__).read_bytes())
-            copy.replace(installer)
     inventory = {path.as_posix(): hashlib.sha1(f"blob {len(content)}\0".encode() + content).hexdigest()
                  for path, (content, mode) in files.items()}
     baseline = hashlib.sha256(json.dumps(inventory, sort_keys=True).encode()).hexdigest()

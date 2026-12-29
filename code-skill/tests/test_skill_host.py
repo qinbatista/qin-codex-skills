@@ -93,13 +93,6 @@ class SkillHostTests(unittest.TestCase):
         self.assertEqual(skill_host.session_environment_names(), ("CODEX_THREAD_ID", "CODEX_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "GEMINI_SESSION_ID"))
         self.assertEqual(skill_host.all_host_homes({}), (HOME / ".codex", HOME / ".claude", HOME / ".gemini"))
 
-    def test_installed_pack_files_follow_each_layout_once(self):
-        relative = Path("unity-code-skill/assets/owners.json")
-        self.assertEqual(skill_host.installed_pack_files("pack", relative, Path("/qin-skill-host-test/home")), (
-            Path("/qin-skill-host-test/home/.agents/skills/pack") / relative,
-            Path("/qin-skill-host-test/home/.claude/skills/pack/skills") / relative,
-        ))
-
     def test_standalone_installer_rows_match_the_owner(self):
         self.assertEqual(tuple(installer.HOSTS), skill_host.host_names())
         self.assertEqual(installer.HOST_ENVIRONMENT, skill_host.HOST_ENVIRONMENT)

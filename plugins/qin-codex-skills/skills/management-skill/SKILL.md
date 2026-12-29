@@ -59,7 +59,7 @@ Check helpers, installers, validators and tests for superseded behavior. Update 
 
 Grouped installs [check on first use](references/skill-pack-updates.md). Starting or resuming Codex leaves unused packs alone. Use the updater's `disable` command to remove an obsolete session hook on request.
 
-For a supported pack, use the current [install_skill_pack.py](scripts/install_skill_pack.py) with `install`, `update` or `uninstall` and the pack name. It reads the selected package from the repository's `master` archive and installs each Skill directly inside its group. The installer uses the detected host, then Codex. Pass `--host codex`, `--host claude` or `--host gemini` to choose one.
+Use the current [install_skill_pack.py](scripts/install_skill_pack.py) with `install`, `update` or `uninstall` and `qin-codex-skills`. It installs this pack only, reads it from the repository's `master` archive and installs each Skill directly inside its group. The installer uses the detected host, then Codex. Pass `--host codex`, `--host claude` or `--host gemini` to choose one.
 
 | Host | Group location | How the host loads it |
 | --- | --- | --- |

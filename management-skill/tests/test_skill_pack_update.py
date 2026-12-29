@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import re
 import runpy
 import sys
 import zipfile
@@ -193,6 +194,17 @@ class SkillPackUpdateTests(ProjectCacheTestCase):
                     updates.installer.main()
                 self.assertEqual([path.name for path in installed.iterdir()], ["Cache"])
                 self.assertEqual(json.loads(registry.read_bytes())["entries"] if registry.exists() else None, [] if host == "gemini" else None)
+
+    def test_this_pack_never_names_or_installs_another_skill_pack(self):
+        root = Path(__file__).resolve().parents[2]
+        self.assertEqual(updates.installer.PACKS, (updates.PACK,))
+        other = re.compile(r"\bqin-(?!codex-skills\b)[a-z0-9]+(?:-[a-z0-9]+)*-skills\b")
+        found = []
+        for skill in updates.SKILLS:
+            for path in sorted((root / skill).rglob("*")):
+                if path.suffix in {".md", ".py", ".json", ".yaml", ".txt"} and "Cache" not in path.relative_to(root).parts:
+                    found.extend(f"{path.relative_to(root)}: {name}" for name in other.findall(path.read_text(encoding="utf-8")))
+        self.assertEqual(found, [])
 
     def test_installed_claude_command_keeps_codex_and_honors_explicit_targets(self):
         home = self.fixture_root / "home"

@@ -27,14 +27,15 @@ class RetiredCodexMemoryTests(unittest.TestCase):
         if override is None:
             self.addCleanup(self.cache.rmdir)
 
-    def test_optional_package_resolves_only_declared_roots_from_its_installed_registry(self):
-        with tempfile.TemporaryDirectory(dir=self.cache) as temporary, mock.patch.object(MEMORY.Path, "home", return_value=Path(temporary)):
+    def test_collection_registry_resolves_only_its_declared_roots(self):
+        with tempfile.TemporaryDirectory(dir=self.cache) as temporary, mock.patch.object(MEMORY.Path, "home", return_value=Path(temporary)), \
+                mock.patch.object(MEMORY, "COLLECTION_OWNER_FILE", Path(temporary).resolve() / "registry/project-memory-owners.json"):
             home = Path(temporary)
             collection = "Examples"
             renamed = MEMORY.LEGACY_RENAMED_ROOT
             primary = f"{collection}/Inventory"
             current = home / "Documents" / renamed
-            package = home / ".agents" / "skills" / MEMORY.COMPANION_OWNER_FILE
+            package = MEMORY.COLLECTION_OWNER_FILE
             rows = [[primary, "Inventory"], [renamed, "Inventory"]]
             contents = json.dumps({"schema_version": 1, "document_roots": rows})
             other = home / ".agents/skills/unrelated/assets/project-memory-owners.json"
@@ -58,6 +59,15 @@ class RetiredCodexMemoryTests(unittest.TestCase):
                     with self.assertRaises(MEMORY.ProjectOwnerRegistryUnavailable):
                         MEMORY._registered_owner(current, require_registration=True)
                     self.assertEqual(MEMORY._registered_owner(home / "Documents/Muse/MuseAI"), "MuseAI")
+
+    def test_packaged_registry_keeps_every_collection_owner(self):
+        rows = json.loads(MEMORY.COLLECTION_OWNER_FILE.read_text(encoding="utf-8"))["document_roots"]
+        with tempfile.TemporaryDirectory(dir=self.cache) as temporary, mock.patch.object(MEMORY.Path, "home", return_value=Path(temporary).resolve()):
+            documents = Path(temporary).resolve() / "Documents"
+            self.assertIn(MEMORY.LEGACY_RENAMED_ROOT, dict(rows))
+            for relative, owner in rows:
+                with self.subTest(root=relative):
+                    self.assertEqual(MEMORY._registered_owner(documents / relative, require_registration=True), owner)
 
     def test_official_skill_owner_preserves_legacy_history_without_matching_other_roots(self):
         with tempfile.TemporaryDirectory(dir=self.cache) as temporary, mock.patch.object(MEMORY.Path, "home", return_value=Path(temporary)):

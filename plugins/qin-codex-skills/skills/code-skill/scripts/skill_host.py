@@ -149,21 +149,6 @@ def legacy_skills_root(host=None, environ=None):
     return host_home(name, environ) / legacy if legacy else None
 
 
-def installed_pack_files(pack, relative, home=None):
-    """List where each host keeps one file of an installed pack, Codex first, without requiring it to exist."""
-    paths = []
-    for name, row in HOSTS.items():
-        if home is None:
-            root = user_skills_root(name)
-        else:
-            root = (Path(home) / row["home_directory"] if row["skills_root_in_host_home"] else Path(home)).joinpath(*row["skills_root"])
-        group = root / pack
-        path = group / "skills" / relative if row["pack_layout"] == "plugin" else group / relative
-        if path not in paths:
-            paths.append(path)
-    return tuple(paths)
-
-
 def all_host_homes(environ=None):
     return tuple(host_home(name, environ) for name in HOSTS)
 

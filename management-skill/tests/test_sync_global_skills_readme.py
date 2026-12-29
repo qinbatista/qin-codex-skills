@@ -543,16 +543,16 @@ with publisher.temporary_workspace("check-") as directory:
             self.assertEqual(list(root.iterdir()), [unrelated])
 
     def test_grouped_install_keeps_live_cache_through_update_uninstall_and_reinstall(self):
-        pack = "qin-unity-skills"
+        pack = "qin-codex-skills"
         files = {
             PurePosixPath("plugin.json"): (json.dumps({"name": pack}).encode(), 0),
-            PurePosixPath("unity-assets-skill/SKILL.md"): (b"first", 0),
+            PurePosixPath("code-skill/SKILL.md"): (b"first", 0),
         }
         with tempfile.TemporaryDirectory() as temp_dir:
             scratch = Path(temp_dir)
             root = scratch / ".agents" / "skills"
             destination = root / pack
-            checkout = destination / "Cache" / "remote-qin-artstation-skill"
+            checkout = destination / "Cache" / "remote-example-checkout"
             (checkout / ".git").mkdir(parents=True)
             (checkout / ".git" / "HEAD").write_bytes(b"ref: refs/heads/main")
             work = checkout / "station.py"
@@ -565,10 +565,10 @@ with publisher.temporary_workspace("check-") as directory:
                 install_skill_pack.apply_pack(root, pack, files, scratch)
                 obsolete = destination / "old-skill"
                 obsolete.mkdir()
-                files[PurePosixPath("unity-assets-skill/SKILL.md")] = (b"updated", 0)
+                files[PurePosixPath("code-skill/SKILL.md")] = (b"updated", 0)
                 install_skill_pack.apply_pack(root, pack, files, scratch)
                 self.assertFalse(obsolete.exists())
-                self.assertEqual((destination / "unity-assets-skill/SKILL.md").read_bytes(), b"updated")
+                self.assertEqual((destination / "code-skill/SKILL.md").read_bytes(), b"updated")
                 install_skill_pack.apply_pack(root, pack, None, scratch)
                 self.assertEqual(list(destination.iterdir()), [destination / "Cache"])
                 install_skill_pack.apply_pack(root, pack, files, scratch)
@@ -578,9 +578,9 @@ with publisher.temporary_workspace("check-") as directory:
             self.assertEqual(work.read_bytes(), b"uncommitted")
 
     def test_grouped_install_rolls_back_failed_replacement_around_cache(self):
-        pack = "qin-unity-skills"
+        pack = "qin-codex-skills"
         files = {PurePosixPath("plugin.json"): (json.dumps({"name": pack}).encode(), 0),
-                 PurePosixPath("unity-assets-skill/SKILL.md"): (b"new", 0)}
+                 PurePosixPath("code-skill/SKILL.md"): (b"new", 0)}
         with tempfile.TemporaryDirectory() as temp_dir:
             scratch = Path(temp_dir)
             root = scratch / ".agents" / "skills"
@@ -596,7 +596,7 @@ with publisher.temporary_workspace("check-") as directory:
             original_rename = Path.rename
 
             def interrupt_install(entry, target):
-                if entry.parent.name == "incoming" and target.name == "unity-assets-skill":
+                if entry.parent.name == "incoming" and target.name == "code-skill":
                     raise OSError("injected failure")
                 return original_rename(entry, target)
 

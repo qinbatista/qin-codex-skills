@@ -490,26 +490,23 @@ DOCUMENT_PROJECT_OWNER_ROOTS = (
 )
 
 
-# Read data only from the official installed companion.
-COMPANION_OWNER_FILE = Path("qin-unity-skills/unity-code-skill/assets/project-memory-owners.json")
-# These two general project owners historically share their name with a companion checkout.
-SHARED_COMPANION_OWNERS = {"Destiny", "XNews"}
+# Collection checkouts and their vault owners ship as data beside this script.
+COLLECTION_OWNER_FILE = Path(__file__).resolve().parents[1] / "assets" / "project-memory-owners.json"
+# These two general project owners historically share their name with a collection checkout.
+SHARED_COLLECTION_OWNERS = {"Destiny", "XNews"}
 # This historical checkout has an owner different from its folder name. If its
 # declaration disappears, deriving a new vault owner from the name splits history.
 LEGACY_RENAMED_ROOT = "YofaGames/SpriteTamer"
 
 
 class ProjectOwnerRegistryUnavailable(ValueError):
-    """An established renamed checkout requires its installed owner declaration."""
+    """An established renamed checkout requires its owner declaration."""
 
 
-def _companion_project_owner_paths(home):
+def _collection_project_owner_paths(home):
     home = home.resolve()
     documents = home / "Documents"
-    # Each host installs the companion in its own root and layout; the Codex-shared root is read first.
-    pack, *rest = COMPANION_OWNER_FILE.parts
-    candidates = skill_host.installed_pack_files(pack, Path(*rest), home)
-    catalog = next((path for path in candidates if path.exists() or path.is_symlink()), candidates[0])
+    catalog = COLLECTION_OWNER_FILE
     try:
         if catalog.resolve() != catalog or not catalog.is_file() or catalog.stat().st_size > 65536:
             return ()
@@ -533,7 +530,7 @@ def _companion_project_owner_paths(home):
             return ()
         if not all(re.fullmatch(r"[\w-]+(?:[ .][\w-]+)*", value) and len(value) <= 160 for value in (*parts, owner)):
             return ()
-        if _canonical_project_owner(owner).casefold() in built_in_owners and not (owner in SHARED_COMPANION_OWNERS and owner == parts[1]):
+        if _canonical_project_owner(owner).casefold() in built_in_owners and not (owner in SHARED_COLLECTION_OWNERS and owner == parts[1]):
             return ()
         candidate = documents / relative
         try:
@@ -550,7 +547,7 @@ def _registered_project_owner_paths():
     home = Path.home()
     entries = [(home / relative, owner) for relative, owner in HOME_PROJECT_OWNER_ROOTS]
     entries.extend((home / "Documents" / relative, owner) for relative, owner in DOCUMENT_PROJECT_OWNER_ROOTS)
-    entries.extend(_companion_project_owner_paths(home))
+    entries.extend(_collection_project_owner_paths(home))
     return tuple(entries)
 
 
@@ -584,7 +581,7 @@ def _registered_owner(record_root, *, require_registration=False):
     protected = _normalized_registered_root(Path.home() / "Documents" / LEGACY_RENAMED_ROOT)
     relative = PurePosixPath(root)
     if relative.is_relative_to(protected) and relative.relative_to(protected).parts[:1] != ("cache",):
-        raise ProjectOwnerRegistryUnavailable(f"Restore the installed owner registry at {COMPANION_OWNER_FILE} before using this checkout's memory.")
+        raise ProjectOwnerRegistryUnavailable(f"Restore the owner registry at {COLLECTION_OWNER_FILE} before using this checkout's memory.")
     return None
 
 

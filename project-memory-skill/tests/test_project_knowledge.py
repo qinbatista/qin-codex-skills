@@ -460,7 +460,7 @@ class ProjectKnowledgeTests(unittest.TestCase):
         with mock.patch.object(knowledge.memory.Path, "home", return_value=home):
             self.assertEqual(knowledge.recall(project, self.vault, module="engine", files=["src/first.py"], symbols=["Worker.run"])["status"], "ok")
 
-    def test_removing_optional_alias_registry_preserves_existing_vault_and_ordinary_projects(self):
+    def test_missing_collection_registry_preserves_existing_vault_and_ordinary_projects(self):
         home = self.root / "home"
         relative = knowledge.memory.LEGACY_RENAMED_ROOT
         collection = Path(relative).parent
@@ -468,8 +468,11 @@ class ProjectKnowledgeTests(unittest.TestCase):
         shutil.copytree(self.project, project)
         ordinary = home / "Documents" / collection / "Independent"
         ordinary.mkdir()
-        package = home / ".agents" / "skills" / knowledge.memory.COMPANION_OWNER_FILE
+        package = home.resolve() / "registry" / "project-memory-owners.json"
         package.parent.mkdir(parents=True)
+        registry = mock.patch.object(knowledge.memory, "COLLECTION_OWNER_FILE", package)
+        registry.start()
+        self.addCleanup(registry.stop)
         rows = [[relative, "Ledger"], [(collection / "Ledger").as_posix(), "Ledger"]]
         package.write_text(json.dumps({"schema_version": 1, "document_roots": rows}), encoding="utf-8")
         with mock.patch.object(knowledge.memory.Path, "home", return_value=home):
