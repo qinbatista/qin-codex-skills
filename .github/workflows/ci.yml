@@ -7,11 +7,15 @@ on:
 
 jobs:
   deterministic:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
         python-version: ["3.10", "3.11"]
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -42,7 +46,7 @@ jobs:
         if: always() && steps.artifacts.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: skill-validation-${{ matrix.python-version }}
+          name: skill-validation-${{ matrix.os }}-${{ matrix.python-version }}
           path: ${{ steps.artifacts.outputs.artifact_root }}/global-skill-regression/
       - name: Release validation scratch
         if: always() && steps.artifacts.outcome == 'success'
