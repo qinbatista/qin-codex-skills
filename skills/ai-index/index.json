@@ -530,6 +530,27 @@
           "symbol": "ProjectAgentTests.test_environment_callback_checks_runtime_input_before_transport",
           "anchor": "def test_environment_callback_checks_runtime_input_before_transport(self):",
           "summary": "Prove missing and blank variables stop before transport and runtime values stay out of errors."
+        },
+        {
+          "id": "platform-authoring",
+          "file": "code-skill/references/skill-host-switch.md",
+          "symbol": "Write Skills and rules for every platform",
+          "anchor": "## Write Skills and rules for every platform",
+          "summary": "Make every new Skill, rule, hook and helper work on three agents and three operating systems."
+        },
+        {
+          "id": "platform-skill-check",
+          "file": "code-skill/scripts/skill_platform_check.py",
+          "symbol": "_skill_findings",
+          "anchor": "def _skill_findings(root, skill_path, runtime_files):",
+          "summary": "Reject a Skill that names one agent without equivalents or ships a shell-only helper."
+        },
+        {
+          "id": "platform-skill-test",
+          "file": "code-skill/tests/test_skill_platform_check.py",
+          "symbol": "SkillPlatformCheckTest.test_new_skill_naming_one_agent_fails_and_lists_the_missing_ones",
+          "anchor": "def test_new_skill_naming_one_agent_fails_and_lists_the_missing_ones(self):",
+          "summary": "Run the author's command on new Skills that must fail and adjacent ones that must pass."
         }
       ],
       "features": [
@@ -592,6 +613,25 @@
           ],
           "result": "Private values stay outside source, clients and delivery. Findings block publication without echoing values.",
           "verify": "Exercise synthetic literals, missing variables, safe references and empty templates. Inspect built clients separately."
+        },
+        {
+          "id": "platform-authoring",
+          "action": "Create or change a Skill, rule, hook or helper in any pack or project.",
+          "steps": [
+            "platform-authoring",
+            "platform-skill-check",
+            "platform-skill-test"
+          ],
+          "result": "One source works on Codex, Claude Code and Gemini across Windows, macOS and Linux, or states a limit the user chose.",
+          "verify": "Run the platform check without a baseline on a new Skill that names one agent and on one that names all three.",
+          "pitfalls": [
+            {
+              "symptom": "A new Skill works only on the agent or computer that wrote it.",
+              "cause": "Its entry named one agent's folder or it shipped only a shell script.",
+              "guard": "The platform check reports SPG007 and SPG008 with the missing agents or script.",
+              "check": "Run the check on the Skill's folder and report untested agents and systems."
+            }
+          ]
         }
       ]
     },

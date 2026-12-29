@@ -1,4 +1,4 @@
 interface:
   display_name: "Skill Management"
-  short_description: "Maintain Skills, project AI indexes and releases"
+  short_description: "Create and maintain cross-platform Skills and indexes"
   default_prompt: "Use $management-skill to trace this outdated starter prompt through its source, plugin package and installed copy, and identify where they first differ."

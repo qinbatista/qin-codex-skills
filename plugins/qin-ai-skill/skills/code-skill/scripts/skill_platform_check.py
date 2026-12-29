@@ -12,6 +12,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import skill_host
+
 
 SCHEMA_VERSION = 1
 BASELINE_GENERATOR = "skill-platform-check/v1"
@@ -20,12 +23,20 @@ SUFFIX_LANGUAGES = {".py": "python", ".sh": "shell", ".bash": "shell", ".zsh": "
 PATH_PATTERN = re.compile(r"(?:/(?:Users|Applications|tmp)/|~/(?:Library|Applications)|[A-Za-z]:\\(?:Users|Program Files)\\|\\\\|(?:^|[^:])\\[A-Za-z0-9_.-]+\\)")
 COMMAND_PATTERN = re.compile(r"\b(osascript|osacompile|cmd\.exe|powershell(?:\.exe)?|open)\b", re.IGNORECASE)
 PLATFORM_GUARDS = {"darwin": ("darwin", "Darwin", "$IsMacOS"), "windows": ("win32", "nt", "Windows", "$IsWindows"), "linux": ("linux", "Linux", "$IsLinux")}
+# Whole words only: "nt" also occurs inside "print" and "environment".
+SHELL_GUARD_PATTERN = re.compile("|".join(rf"(?<!\w){re.escape(marker)}(?!\w)" for markers in PLATFORM_GUARDS.values() for marker in markers), re.IGNORECASE)
 PLATFORM_ONLY_MODULES = {"fcntl", "grp", "msvcrt", "pty", "pwd", "resource", "termios"}
 PLATFORM_ONLY_CALLS = {"os.fork", "os.getegid", "os.geteuid", "os.getgid", "os.getpgid", "os.getuid", "os.killpg", "os.setpgid", "os.setsid", "os.startfile"}
 SUBPROCESS_CALLS = {"subprocess.call", "subprocess.check_call", "subprocess.check_output", "subprocess.Popen", "subprocess.run"}
 PYTHON_COMMANDS = {"py", "python", "python3", "python.exe", "python3.exe"}
 EXECUTABLE_LITERAL_CALLS = SUBPROCESS_CALLS | {"os.popen", "os.system", "shutil.which"}
 PATH_LITERAL_CALLS = EXECUTABLE_LITERAL_CALLS | {"open", "Path", "pathlib.Path"}
+# Names that work on one agent only. The Skills folder shared by Codex and Gemini is left out.
+HOST_NAMES = {name: (row["home_directory"], row["home_environment"], *row["markers"], *row["session_environment"]) for name, row in skill_host.HOSTS.items()}
+HOST_PATTERNS = {name: re.compile("|".join(rf"(?<![\w.-]){re.escape(value)}(?![\w-])" for value in values)) for name, values in HOST_NAMES.items()}
+# A Skill accounts for an agent when it names the agent, its project Skills folder or one of the values above.
+HOST_COVERAGE = {name: re.compile("|".join(rf"(?<![\w.-]){re.escape(value)}(?![\w-])" for value in (row["label"], row["project_skills"].split("/")[0], *HOST_NAMES[name]))) for name, row in skill_host.HOSTS.items()}
+HOST_TABLE_PATTERN = re.compile(r"skill-host-switch\.md|\bskill_host\b")
 
 
 def _relative_path(skills_root, path):
@@ -42,16 +53,22 @@ def _is_reparse_point(path):
         return True
 
 
-def _candidate_files(skills_root, selected_files=None, selected_skill_names=None):
-    skills_root = Path(skills_root).resolve()
-    requested_paths = [(Path(path) if Path(path).is_absolute() else skills_root / path).resolve() for path in selected_files] if selected_files is not None else None
+def _skill_directories(skills_root, selected_skill_names=None):
     requested_skill_names = set(selected_skill_names) if selected_skill_names is not None else None
-    candidates = []
+    skills_root = Path(skills_root).resolve()
     for skill_path in sorted(skills_root.iterdir(), key=lambda path: path.name) if skills_root.is_dir() else []:
         if requested_skill_names is not None and skill_path.name not in requested_skill_names:
             continue
         if _is_reparse_point(skill_path) or not skill_path.is_dir() or skill_path.name.startswith(".") or not (skill_path / "SKILL.md").is_file():
             continue
+        yield skill_path
+
+
+def _candidate_files(skills_root, selected_files=None, selected_skill_names=None):
+    skills_root = Path(skills_root).resolve()
+    requested_paths = [(Path(path) if Path(path).is_absolute() else skills_root / path).resolve() for path in selected_files] if selected_files is not None else None
+    candidates = []
+    for skill_path in _skill_directories(skills_root, selected_skill_names):
         for runtime_name in RUNTIME_DIRECTORIES:
             runtime_path = skill_path / runtime_name
             if _is_reparse_point(runtime_path) or not runtime_path.is_dir():
@@ -195,7 +212,7 @@ def _line_findings(path, relative_path, language):
     for line_number, raw_line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
         line = raw_line.split("#", 1)[0]
         lower = line.lower()
-        guard = any(marker.lower() in lower for markers in PLATFORM_GUARDS.values() for marker in markers) or "process.platform" in lower or "uname" in lower or "ostype" in lower
+        guard = SHELL_GUARD_PATTERN.search(line) or "process.platform" in lower or "uname" in lower or "ostype" in lower
         if guard:
             guard_stack.append(line_number)
         if re.search(r"\b(else|throw|exit 3)\b", lower) and guard_stack:
@@ -211,9 +228,38 @@ def _line_findings(path, relative_path, language):
     return findings
 
 
+def _skill_findings(root, skill_path, runtime_files):
+    """Check a whole Skill: its entry and helpers together must serve every agent and system."""
+    entry = skill_path / "SKILL.md"
+    operative = [(path, path.read_text(encoding="utf-8", errors="replace")) for path in (entry, *runtime_files)]
+    references = [path.read_text(encoding="utf-8", errors="replace") for path in sorted((skill_path / "references").rglob("*.md")) if not _is_reparse_point(path)]
+    combined = "\n".join([text for _, text in operative] + references)
+    findings = []
+    missing = [name for name, pattern in HOST_COVERAGE.items() if not pattern.search(combined)]
+    if missing and not HOST_TABLE_PATTERN.search(combined):
+        for path, text in operative:
+            match = next((found for pattern in HOST_PATTERNS.values() if (found := pattern.search(text))), None)
+            if match:
+                line = text.count("\n", 0, match.start()) + 1
+                labels = ", ".join(skill_host.HOSTS[name]["label"] for name in missing)
+                findings.append(_finding(_relative_path(root, path), SUFFIX_LANGUAGES.get(path.suffix.lower(), "markdown"), "SPG007", line, match.start() - text.rfind("\n", 0, match.start()), f"agent-specific name has no equivalent for {labels}", match.group(0), {}))
+    portable = {path.with_suffix("") for path in runtime_files if SUFFIX_LANGUAGES[path.suffix.lower()] in {"python", "javascript"}}
+    shells = {(path.with_suffix(""), SUFFIX_LANGUAGES[path.suffix.lower()]) for path in runtime_files}
+    for path in runtime_files:
+        language, stem = SUFFIX_LANGUAGES[path.suffix.lower()], path.with_suffix("")
+        other = {"shell": "powershell", "powershell": "shell"}.get(language)
+        if other and stem not in portable and (stem, other) not in shells:
+            findings.append(_finding(_relative_path(root, path), language, "SPG008", 1, 1, "shell helper needs a portable entry or a matching script for the other systems", path.name, {}))
+    return findings
+
+
 def collect_findings(skills_root, selected_files=None, selected_skill_names=None):
     root = Path(skills_root)
     findings = []
+    if selected_files is None:
+        runtime_files = _candidate_files(root, None, selected_skill_names)
+        for skill_path in _skill_directories(root, selected_skill_names):
+            findings.extend(_skill_findings(root, skill_path, [path for path in runtime_files if skill_path in path.parents]))
     for path in _candidate_files(root, selected_files, selected_skill_names):
         relative_path = _relative_path(root, path)
         language = SUFFIX_LANGUAGES[path.suffix.lower()]
@@ -232,7 +278,7 @@ def load_baseline(baseline_path, skills_root):
     for finding in baseline["findings"]:
         if not isinstance(finding, dict) or not isinstance(finding.get("fingerprint"), str) or not isinstance(finding.get("relative_path"), str):
             raise ValueError("SPG900: baseline finding is malformed")
-        if len(Path(finding["relative_path"]).parts) < 3 or finding["relative_path"].startswith("/") or ".." in Path(finding["relative_path"]).parts:
+        if (len(Path(finding["relative_path"]).parts) < 3 and Path(finding["relative_path"]).name != "SKILL.md") or finding["relative_path"].startswith("/") or ".." in Path(finding["relative_path"]).parts:
             raise ValueError("SPG900: baseline finding is outside the closed surface")
         fingerprints.append(finding["fingerprint"])
     if len(fingerprints) != len(set(fingerprints)):
@@ -246,7 +292,10 @@ def new_findings(findings, baseline):
 
 
 def format_diagnostic(finding):
-    remediation = "use pathlib/environment discovery or an explicit guard with a non-target outcome"
+    remediation = {
+        "SPG007": "give the equivalent for each named agent or link the host switch",
+        "SPG008": "write one Python entry point or add the matching .sh/.ps1 script",
+    }.get(finding["rule"], "use pathlib/environment discovery or an explicit guard with a non-target outcome")
     return f"{finding['relative_path']}:{finding['line']}:{finding['column']}: {finding['rule']}: {finding['message']}; remediation: {remediation}"
 
 
@@ -271,7 +320,7 @@ def main(argv=None):
         command.add_argument("--skills-root", type=Path, required=True)
         command.add_argument("--file", dest="files", type=Path, action="append")
         if name == "check":
-            command.add_argument("--baseline", type=Path, required=True)
+            command.add_argument("--baseline", type=Path, help="Reviewed existing findings. Omit it for a new Skill so every finding fails")
         if name == "write-baseline":
             command.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -286,7 +335,7 @@ def main(argv=None):
         if args.command == "write-baseline":
             _write_baseline(args.output, findings)
             return 0
-        new_items = new_findings(findings, load_baseline(args.baseline, args.skills_root))
+        new_items = new_findings(findings, load_baseline(args.baseline, args.skills_root)) if args.baseline else findings
         for finding in new_items:
             print(format_diagnostic(finding), file=sys.stderr)
         return 1 if new_items else 0

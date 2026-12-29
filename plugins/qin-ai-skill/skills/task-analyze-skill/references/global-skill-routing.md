@@ -2,7 +2,7 @@
 
 Apply the current project's startup and source-owner rules first. Select by the requested work and actual project context. Open the matched installed `SKILL.md` before the corresponding work, including when the user does not name a Skill. A Skill name or description alone does not load its workflow.
 
-Before **every change**, including configuration, documentation and generated files, [show the user the edit tree](../SKILL.md#announce-edit-paths) with clickable paths and action emojis. Apply the [three-host check](../../code-skill/references/skill-host-switch.md#change-every-host-together) and [credential rules](../../code-skill/references/credentials.md). Keep all keys in a private, ignored `.env`. Open Code for credential use on any platform and Workflow before staging, committing or pushing. This applies without an explicit Skill request.
+Before **every change**, including configuration, documentation and generated files, [show the user the edit tree](../SKILL.md#announce-edit-paths) with clickable paths and action emojis. Apply the [three-host check](../../code-skill/references/skill-host-switch.md#change-every-host-together) and [credential rules](../../code-skill/references/credentials.md). Write every Skill, rule, hook and helper [for every platform](../../code-skill/references/skill-host-switch.md#write-skills-and-rules-for-every-platform): Codex, Claude Code and Gemini on Windows, macOS and Linux. Keep all keys in a private, ignored `.env`. Open Code for credential use on any platform and Workflow before staging, committing or pushing. This applies without an explicit Skill request.
 
 Follow the links relative to this guide so the Skills come from the same installation. For explicit invocation, use the name Codex lists, such as `$code-skill` for the grouped install or `$qin-ai-skill:code-skill` for the plugin. Claude Code lists `/qin-ai-skill:code-skill`. On Gemini, name the Skill in the request. If an optional pack is absent, report that entry as unavailable and use the applicable project workflow.
 
@@ -15,7 +15,7 @@ Follow the links relative to this guide so the Skills come from the same install
 | Reproduce a finding, select evidence or check behavior at the actual consumer | [Verify](../../verify-skill/SKILL.md) |
 | Plan repeatable local work, optimize code or workflows, or audit and ablate unstructured agent-facing text | [Optimization](../../optimization-skill/SKILL.md) |
 | Recall or maintain project knowledge in Obsidian | [Project Memory](../../project-memory-skill/SKILL.md) |
-| Maintain Skill selection, packaging, installation, publication or project AI indexes | [Skill Management](../../management-skill/SKILL.md) |
+| Create or change a Skill, rule or hook, or maintain Skill selection, packaging, installation, publication or project AI indexes | [Skill Management](../../management-skill/SKILL.md) |
 
 For mixed work, follow the requested result. A review stops at supported findings unless the user asks for changes. For a prompt embedded in code, check the instructions with Prompt, interpolation with Code and the parsed result with Verify. Use [independent assignments](../../workflow-skill/references/work-handoffs.md) only where the work can be separated.
 

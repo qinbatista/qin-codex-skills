@@ -9,6 +9,8 @@ from contextlib import ExitStack
 from pathlib import Path
 from unittest import mock
 
+from test_project_cache_artifact_policy import external_fixture
+
 
 MODULE_PATH = Path(__file__).resolve().parents[1] / "scripts" / "global_skill_regression_gate.py"
 MODULE_SPEC = importlib.util.spec_from_file_location("global_skill_regression_gate", MODULE_PATH)
@@ -51,6 +53,14 @@ print(os.environ["QIN_SKILL_HOST"])
             self.assertEqual(GATE.main(), 0)
         write_report.assert_called_once_with(task_cache / "global-skill-regression" / "latest.json", report)
         append_history.assert_called_once_with(task_cache / "global-skill-regression" / "history.jsonl", report)
+
+    def test_cli_rejects_a_report_path_outside_the_project_cache_before_running(self):
+        for option in ("--output", "--history"):
+            argv = ["global_skill_regression_gate.py", "check", "--mode", "source", "--project-root", str(PROJECT_ROOT), option, str(PROJECT_ROOT / "report.json")]
+            with self.subTest(option=option), mock.patch.object(GATE.sys, "argv", argv), mock.patch.object(GATE, "run_gate") as runner:
+                with self.assertRaisesRegex(ValueError, "owning project's Cache"):
+                    GATE.main()
+                runner.assert_not_called()
 
     def test_catalog_has_unique_capabilities_and_complete_check_mapping(self):
         catalog = GATE.load_catalog(PROJECT_ROOT)
@@ -252,8 +262,9 @@ print(os.environ["QIN_SKILL_HOST"])
 
     def test_candidate_layout_installs_global_agents_and_excludes_private_local_state(self):
         catalog = GATE.load_catalog(PROJECT_ROOT)
-        with tempfile.TemporaryDirectory() as temp_dir:
-            deployed = Path(temp_dir) / "deployed"
+        # The configured run must sit in this project's Cache, whatever temp folder the host uses.
+        with external_fixture("candidate-layout-test") as fixture:
+            deployed = fixture / "deployed"
             deployed.mkdir()
             for skill_name in catalog["managed_skills"]:
                 source = PROJECT_ROOT / skill_name
@@ -266,7 +277,7 @@ print(os.environ["QIN_SKILL_HOST"])
                 plugin_skill = deployed.parent / "plugins" / "cache" / "openai-bundled" / plugin_id / "1.0.0" / "skills" / skill_name / "SKILL.md"
                 plugin_skill.parent.mkdir(parents=True)
                 plugin_skill.write_text(f"{plugin_id}:{skill_name}\n", encoding="utf-8")
-            expected_cache = Path(temp_dir) / "external-candidates"
+            expected_cache = fixture / "external-candidates"
             expected_cache.mkdir()
             with mock.patch.dict(os.environ, {"CODEX_PROJECT_CACHE_ROOT": str(expected_cache)}):
                 with GATE.candidate_layouts(PROJECT_ROOT, deployed, catalog["managed_skills"]) as roots:

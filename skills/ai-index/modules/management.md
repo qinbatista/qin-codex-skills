@@ -2,6 +2,8 @@
 
 The [capability catalog](../../../management-skill/assets/global-skill-capability-catalog.json) routes edit announcements through action completion and the prompt contracts. Verify the [user-visible result](../../../.agents/skills/testing-skill/references/edit-paths.md) independently.
 
+New Skills and rules follow Code's `platform-authoring` feature.
+
 For multi-host delivery, follow `host-sync` and the [cross-host change procedure](../../../management-skill/references/skill-pack-updates.md#verify-and-sync-a-skill-change). Explicit sync verifies the selected revision even after a daily check.
 
 For explicit default activation use [`--routing-only`](../../../task-analyze-skill/references/global-skill-routing.md#require-routing-across-projects) and the `default-routing` feature. Normal pack installation preserves user guidance. [Publication](../../../management-skill/scripts/sync_global_skills.py) checks the proposed message, isolated index and complete outgoing history before release.

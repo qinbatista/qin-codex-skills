@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import json
 import shutil
 import tempfile
@@ -133,6 +135,71 @@ class SkillPlatformCheckTest(unittest.TestCase):
         with temporary_directory:
             findings = skill_platform_check.collect_findings(root, [Path("sample-skill/scripts/helper.py")])
         self.assertEqual([finding["rule"] for finding in findings], ["SPG006"])
+
+    def check_new_skill(self, entry, files=None):
+        """Run the command a Skill author runs, without a baseline."""
+        with tempfile.TemporaryDirectory() as temporary:
+            skill = Path(temporary) / "skills" / "new-skill"
+            for name, text in {"SKILL.md": "---\nname: new-skill\ndescription: sample\n---\n" + entry, **(files or {})}.items():
+                (skill / name).parent.mkdir(parents=True, exist_ok=True)
+                (skill / name).write_text(text, encoding="utf-8")
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                status = skill_platform_check.main(["check", "--skills-root", str(skill.parent)])
+        return status, errors.getvalue()
+
+    def test_new_skill_naming_one_agent_fails_and_lists_the_missing_ones(self):
+        cases = {
+            "Read ~/.claude/settings.json first.\n": "Codex, Gemini",
+            "Read `$CODEX_HOME/config.toml` first.\n": "Claude Code, Gemini",
+            "Save it under ~/.codex and ~/.claude.\n": "Gemini",
+            "Copy it to .claude/skills only.\n": "Codex, Gemini",
+            "On Claude Code edit ~/.claude/settings.json.\n": "Codex, Gemini",
+            "Run .agents/skills/new-skill/scripts/run.py with $CODEX_HOME set.\n": "Claude Code",
+        }
+        for entry, missing in cases.items():
+            with self.subTest(entry=entry):
+                status, errors = self.check_new_skill(entry)
+                self.assertEqual(status, 1)
+                self.assertIn("new-skill/SKILL.md:5:", errors)
+                self.assertIn(f"SPG007: agent-specific name has no equivalent for {missing};", errors)
+        status, errors = self.check_new_skill("Run the helper.\n", {"scripts/helper.py": "import os\nSESSION = os.environ.get('CLAUDE_CODE_SESSION_ID')\n"})
+        self.assertEqual(status, 1)
+        self.assertIn("new-skill/scripts/helper.py:2:", errors)
+
+    def test_new_skill_serving_every_agent_passes(self):
+        cases = (
+            ("Convert the file and report the row count.\n", {}),
+            ("Settings live in ~/.codex, ~/.claude or ~/.gemini.\n", {}),
+            ("Read ~/.claude/settings.json. See [others](references/agents.md).\n", {"references/agents.md": "Codex uses ~/.codex and Gemini uses ~/.gemini.\n"}),
+            ("On Claude Code read ~/.claude. Take other hosts from skill-host-switch.md.\n", {}),
+            ("Codex and Gemini read .agents/skills. Claude Code reads .claude/skills.\n", {}),
+            ("Claude Code needs a hook in ~/.claude/settings.json. Codex and Gemini run the script instead.\n", {}),
+            ("Sync the copy.\n", {"scripts/sync.py": "from pathlib import Path\nSOURCE = Path('.agents') / 'skills'\nCOPY = Path('.claude') / 'skills'\nWINDOWS = Path('.claude', 'skills')\n"}),
+            ("Keep notes in .codex-task-resource-1.json and docs.claude.example.\n", {}),
+        )
+        for entry, files in cases:
+            with self.subTest(entry=entry):
+                self.assertEqual(self.check_new_skill(entry, files), (0, ""))
+
+    def test_shell_only_helper_needs_a_portable_or_matching_script(self):
+        for name in ("scripts/setup.sh", "scripts/setup.ps1"):
+            with self.subTest(name=name):
+                status, errors = self.check_new_skill("Run setup.\n", {name: "echo ready\n"})
+                self.assertEqual(status, 1)
+                self.assertIn(f"new-skill/{name}:1:1: SPG008:", errors)
+        for other, text in (("scripts/setup.ps1", "Write-Output 'environment ready'\n"), ("scripts/setup.py", "print('ready')\n")):
+            with self.subTest(other=other):
+                self.assertEqual(self.check_new_skill("Run setup.\n", {"scripts/setup.sh": "printf 'environment ready'\n", other: text}), (0, ""))
+
+    def test_reviewed_entry_finding_can_be_kept_in_a_baseline(self):
+        temporary_directory, root = self.fixture_root("value = 1\n")
+        with temporary_directory:
+            (root / "sample-skill" / "SKILL.md").write_text("---\nname: sample\ndescription: sample\n---\nRead ~/.claude first.\n", encoding="utf-8")
+            baseline = root.parent / "baseline.json"
+            self.assertEqual(skill_platform_check.main(["write-baseline", "--skills-root", str(root), "--output", str(baseline)]), 0)
+            self.assertEqual([item["rule"] for item in json.loads(baseline.read_text(encoding="utf-8"))["findings"]], ["SPG007"])
+            self.assertEqual(skill_platform_check.main(["check", "--skills-root", str(root), "--baseline", str(baseline)]), 0)
 
     def test_empty_selected_files_scans_no_runtime_helpers(self):
         temporary_directory, root = self.fixture_root("import subprocess\nsubprocess.run(['python3', 'child.py'])\n")

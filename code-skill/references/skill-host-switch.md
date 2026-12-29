@@ -59,9 +59,20 @@ These rules protect all three hosts at once, whichever one is running:
 
 For native support, define a row in [skill_host.py](../scripts/skill_host.py) for discovery, configuration, session detection and tool differences. Mirror the installation fields in [the standalone installer](../../management-skill/scripts/install_skill_pack.py). Add registration, migration, removal, sync status and isolated-home tests. Keep one source for Skill behavior. Extend the release host matrix and check fresh discovery, an update, local edits and safe removal on every affected client before advertising support.
 
+## Write Skills and rules for every platform
+
+Every new or changed Skill, rule, guidance file, hook, command, plugin and helper must work on Codex, Claude Code and Gemini (including Antigravity) and on Windows, macOS and Linux. This holds in every pack and project without a reminder. Writing it from one agent or one computer never limits it to that platform. Accept a limit only when the user asks for one or the tool itself exists on one system, such as Xcode. State the limit in the description and make other platforms stop with a clear message.
+
+Before writing, list everything that depends on the agent or the operating system. Then cover each part:
+
+- **One source.** Keep one `SKILL.md` with `name` and `description` frontmatter and relative links. Let every agent find it. Codex and Gemini read a project's `.agents/skills` and Claude Code reads `.claude/skills`. Link the second folder to the source. Where links need extra rights, as on Windows, use a generated copy and a check that both match.
+- **Agent features.** State the result first. For hooks, slash commands, subagents, browser tools, session variables and guidance files, give each agent's equivalent from [the table](#values-that-differ). Where an agent has none, give a script or instruction that reaches the same result.
+- **Operating systems.** Write helpers as one Python entry point under the [portability rules](skill-platform-compatibility.md). Give commands for `python3` on macOS and Linux and `py -3` on Windows. Handle path separators, spaces, name case, line endings, UTF-8 output, links and process calls wherever the work touches them.
+- **Check.** Run [the platform check](skill-platform-compatibility.md#check-a-new-skill) and the Skill's tests once per `QIN_SKILL_HOST` value. Run the real operation on the current system. Name every agent and system that was not actually run as untested.
+
 ## Change every host together
 
-Apply this check by default before and after every change, including from Codex. Consider Codex, Claude Code and Gemini separately. Check discovery, paths, configuration, commands, equivalent results and [credential handling](credentials.md). Never require a host name in the request.
+Apply this check by default before and after every change, including from Codex. Consider Codex, Claude Code and Gemini separately, and Windows, macOS and Linux wherever files, commands or processes are involved. Check discovery, paths, configuration, commands, equivalent results and [credential handling](credentials.md). Never require a host name in the request.
 
 For ordinary projects use the active host's tools and preserve all three ways of working. Check only applicable integrations. For changes to shared Skills, their documentation, helpers, tests, templates or packaging, finish the change for all three:
 

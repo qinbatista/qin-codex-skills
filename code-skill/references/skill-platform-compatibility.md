@@ -30,4 +30,14 @@ Run the focused platform check during the task when runtime code changes. From t
 python3 code-skill/scripts/skill_platform_check.py check --skills-root . --baseline code-skill/assets/skill-platform-baseline.json
 ```
 
+### Check a new Skill
+
+For a Skill in any other pack or project, pass the folder that contains it and omit the baseline so every finding fails:
+
+```text
+python3 code-skill/scripts/skill_platform_check.py check --skills-root PATH/TO/skills
+```
+
+`SPG007` means the Skill names one agent's folder or variable and never says what the other agents use. `SPG008` means a shell script has no Python entry or matching `.sh`/`.ps1` script. Fix the Skill. Keep a baseline only for reviewed findings on a platform the user chose. The check cannot read intent, so also follow [the writing rule](skill-host-switch.md#write-skills-and-rules-for-every-platform).
+
 On Windows use `py -3` instead of `python3` in the existing tool session; use `python` only when it resolves to the intended Python 3 environment. Child Python processes use `sys.executable`. Test the changed native branch when available and distinguish runtime evidence from simulated/static checks. Checker success alone does not prove execution or window suppression on every platform.

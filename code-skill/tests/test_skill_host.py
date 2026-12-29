@@ -129,6 +129,27 @@ class SkillHostTests(unittest.TestCase):
             for value in (row["home_environment"], row["global_guidance"], *row["session_environment"], *row["markers"]):
                 self.assertIn(f"`{value}`", table, value)
 
+    def test_new_skills_and_rules_are_routed_to_every_agent_and_system(self):
+        heading = "## Write Skills and rules for every platform\n"
+        rule = (ROOT / "code-skill/references/skill-host-switch.md").read_text(encoding="utf-8").split(heading, 1)[1].split("\n## ", 1)[0]
+        scope = rule.strip().split("\n", 1)[0]
+        names = [row["label"] for row in skill_host.HOSTS.values()] + ["Windows", "macOS", "Linux"]
+        for name in names:
+            self.assertIn(name, scope)
+        for row in skill_host.HOSTS.values():
+            self.assertIn(f"`{row['project_skills']}`", rule)
+        for path in ("management-skill/SKILL.md", "task-analyze-skill/references/global-skill-routing.md",
+                     "task-analyze-skill/assets/global-agents-entry-rule.md"):
+            text = (ROOT / path).read_text(encoding="utf-8")
+            line = next((line for line in text.splitlines() if "skill-host-switch.md#write-skills-and-rules-for-every-platform" in line), "")
+            for name in names:
+                with self.subTest(path=path, name=name):
+                    self.assertIn(name, line)
+        description = (ROOT / "management-skill/SKILL.md").read_text(encoding="utf-8").split("---", 2)[1]
+        self.assertIn("Create", description)
+        for name in names:
+            self.assertIn(name, description)
+
     def test_new_host_locations_go_through_the_owner(self):
         found = {}
         for skill in SKILLS:

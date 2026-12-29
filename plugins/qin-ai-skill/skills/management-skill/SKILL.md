@@ -1,6 +1,6 @@
 ---
 name: management-skill
-description: "Maintain Skills, project AI indexes and root guidance. Diagnose Skill selection, packaging and installation issues and handle authorized releases."
+description: "Create and maintain Skills, rules, project AI indexes and root guidance that work on Codex, Claude Code and Gemini across Windows, macOS and Linux. Diagnose Skill selection, packaging and installation issues and handle authorized releases."
 ---
 
 # Skill Management
@@ -14,6 +14,8 @@ Before writing, apply the [project Cache artifact policy](../workflow-skill/refe
 Identify the entry the consumer loads, its editable source and the requested delivery boundary. Resolve the vault through Project Memory and recall only relevant project records.
 
 ## Maintain
+
+For every new or changed Skill, rule, hook or helper, in this pack or any project, first apply [the cross-platform writing rule](../code-skill/references/skill-host-switch.md#write-skills-and-rules-for-every-platform). It covers Codex, Claude Code and Gemini on Windows, macOS and Linux.
 
 Treat every shared Skill change as a change for all three hosts. Review Codex, Claude Code and Gemini at design and delivery, even for a single-host request. Run the affected checks once for each `QIN_SKILL_HOST` value. Preserve common behavior and keep host differences in the shared table.
 

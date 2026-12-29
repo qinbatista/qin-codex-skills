@@ -1641,7 +1641,7 @@ with publisher.temporary_workspace("check-") as directory:
 
     def test_push_selects_exact_paths_and_preserves_other_index_work_and_stashes(self):
         source_dir, remote_dir = self.publication_repository()
-        artifact_owner = Path(sync_global_skills.os.environ["CODEX_PROJECT_CACHE_ROOT"])
+        artifact_owner = self.fixture_root.parent
         selected = source_dir / "verify-skill" / "SKILL.md"
         unrelated = source_dir / "workflow-skill" / "SKILL.md"
         original_unrelated = unrelated.read_bytes()

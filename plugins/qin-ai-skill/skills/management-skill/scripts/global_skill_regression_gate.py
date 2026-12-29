@@ -617,7 +617,6 @@ def main() -> int:
         return 0
     layout_options = ({"layout_run_root": args.layout_run_root, "layout_owner_project": args.layout_owner_project}
                       if args.layout_run_root is not None else {})
-    report = run_gate(project_root, args.skills_dir.expanduser().resolve(), args.mode, **layout_options)
     configured_cache_root = os.environ.get("CODEX_PROJECT_CACHE_ROOT")
     if configured_cache_root:
         task_cache = project_task_cache_root(project_root, Path(configured_cache_root))
@@ -629,8 +628,10 @@ def main() -> int:
         default_history = task_cache / DEFAULT_HISTORY_RELATIVE_PATH
     output = args.output if args.output else default_output
     history = args.history if args.history else default_history
+    # Check both destinations first. A rejected path after the run would lose every result.
     validate_task_directory(output.parent, project_root)
     validate_task_directory(history.parent, project_root)
+    report = run_gate(project_root, args.skills_dir.expanduser().resolve(), args.mode, **layout_options)
     write_report(output, report)
     append_history(history, report)
     print(json.dumps({"status": report["status"], **report["summary"], "report": str(output)}, ensure_ascii=False))

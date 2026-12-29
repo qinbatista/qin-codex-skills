@@ -10,6 +10,7 @@ Code owns the [production Docker template](code-skill/references/production-dock
 
 - [Install once or migrate v1](management-skill/references/skill-pack-updates.md#install-once-or-upgrade-from-v1) with `install_skill_pack.py`. All eight Skills live in `~/.agents/skills/qin-ai-skill/`. The Claude plugin links there and Gemini registers the same group.
 - [skill_host.py](code-skill/scripts/skill_host.py) and the [host switch](code-skill/references/skill-host-switch.md) own host differences. Keep the standalone installer, docs and tests aligned. Run affected tests with `QIN_SKILL_HOST` set to `codex`, `claude` and `gemini`. The release gate repeats each suite across all three.
+- Make every new or changed Skill, rule, hook and helper work on Codex, Claude Code and Gemini and on Windows, macOS and Linux under [the cross-platform writing rule](code-skill/references/skill-host-switch.md#write-skills-and-rules-for-every-platform). Never add one that runs on a single platform unless the user asks for that limit.
 - Publish and update from `master`, including the native Codex Marketplace manifest. See [installation](README.md#install-the-global-skill-pack).
 - [Automatic updates](management-skill/references/skill-pack-updates.md) run on first grouped Skill use per local day. Keep the installer baseline, all eight entry points and the shared daily record aligned.
 - Keep only the eight Skills, their support files and the pack manifest in the distribution. Repository README files, `AGENTS.md`, project AI index and tests stay in source.

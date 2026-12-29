@@ -430,7 +430,7 @@
       "id": "portability",
       "owner_skill": "code-skill",
       "name": "Portable host execution",
-      "function": "Host helpers use portable Python, native paths and noninteractive execution without forcing whole project builds.",
+      "function": "New and changed Skills work on Codex, Claude Code and Gemini across Windows, macOS and Linux. The platform check rejects agent-specific names without equivalents and shell-only helpers. Host helpers use portable Python, native paths and noninteractive execution without forcing whole project builds.",
       "checks": [
         "code-units",
         "platform-check"
