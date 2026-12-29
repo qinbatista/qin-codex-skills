@@ -39,6 +39,7 @@ RECORD_ID_PATTERN = re.compile(r"^\d{8}T\d{6}Z-[a-f0-9]{12}$")
 PROJECT_OWNER_ALIASES = {
     "global-codex-skills": "Global Codex Skills",
     "qin-codex-skills": "Global Codex Skills",
+    "qin-ai-skill": "Global Codex Skills",
 }
 SENSITIVE_PATTERNS = (
     re.compile(r"(?<![A-Za-z0-9_-])(?:sk|rk|pk)-[A-Za-z0-9_-]{12,}"),
@@ -479,6 +480,7 @@ HOME_PROJECT_OWNER_ROOTS = ((".agents", "Global Codex Skills"), (".codex", "Glob
 # durable change history.
 DOCUMENT_PROJECT_OWNER_ROOTS = (
     ("AIProject/qin-codex-skills", "Global Codex Skills"),
+    ("AIProject/qin-ai-skill", "Global Codex Skills"),
     ("Muse/SVGDrawer", "SVGDrawer"),
     ("Muse/MuseAI", "MuseAI"),
     ("Muse/UserExamples", "MuseAI"),

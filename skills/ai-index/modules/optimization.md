@@ -13,3 +13,5 @@ Keep changes within the requested scope. Preserve order, side effects, cancellat
 Tests live in `optimization-skill/tests/` and the [project registry](../../../.agents/skills/testing-skill/SKILL.md). Use Management for Skill ownership/consolidation and Verify for measured acceptance. Load Code or Prompt only when that actual source type is affected.
 
 Ablation runs treat the user configuration of every host as out of condition. `agent-text-eval-audit` adds `~/.claude` to the forbidden roots beside the Codex and Gemini ones, and the [ablation guide](../../../optimization-skill/references/agent-text-ablation.md) gives the isolation setting for each host. The command-path audit resolves `~/.claude/skills/` references like the Codex roots.
+
+Check documented paths under both shared Skill roots against the candidate. A fresh machine may have neither installation. Verify a real entry resolves and a missing helper fails even when another release is installed.

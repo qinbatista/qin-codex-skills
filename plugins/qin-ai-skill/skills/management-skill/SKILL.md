@@ -59,15 +59,9 @@ Check helpers, installers, validators and tests for superseded behavior. Update 
 
 Grouped installs [check on first use](references/skill-pack-updates.md). Starting or resuming Codex leaves unused packs alone. Use the updater's `disable` command to remove an obsolete session hook on request.
 
-Use the current [install_skill_pack.py](scripts/install_skill_pack.py) with `install`, `update` or `uninstall` and `qin-codex-skills`. It installs this pack only, reads it from the repository's `master` archive and installs each Skill directly inside its group. The installer uses the detected host, then Codex. Pass `--host codex`, `--host claude` or `--host gemini` to choose one.
+This installer manages only Qin AI Skill. Use the latest [standalone installer](scripts/install_skill_pack.py) for [installation and v1 migration](references/skill-pack-updates.md#install-once-or-upgrade-from-v1). One `install qin-ai-skill` reads the published master archive, puts all eight Skills in `~/.agents/skills/qin-ai-skill/`, links the Claude Code plugin and registers the same group for Gemini and Antigravity. Use `update qin-codex-skills` once for a previous grouped installation. Preserve unknown files and resolve conflicts before removing old copies.
 
-| Host | Group location | How the host loads it |
-| --- | --- | --- |
-| Codex | `<pack>/<skill>/` in `~/.agents/skills` | Nested Skill discovery |
-| Claude Code | `<pack>/skills/<skill>/` in `~/.claude/skills` | One plugin, through the generated `.claude-plugin/plugin.json` |
-| Gemini | The Codex group | The entry the installer keeps in Gemini's `config/skills.json` registry |
-
-Codex and Gemini share one group, so an update or uninstall from either host applies to both. The Skill bytes are the same on every host. Updates and uninstall leave the group's local `Cache/` in place, including independent Git checkouts and user data. Reinstallation reuses it. Resolve helpers relative to the loaded Skill or its siblings.
+Run `update qin-ai-skill` or `uninstall qin-ai-skill` for the shared installation. All three clients see the change. Cache stays with its owner, including independent Git checkouts and user data. Resolve helpers relative to the loaded Skill or its siblings. Reserve `--host` for explicitly isolated installations.
 
 Use `~/.agents/skills` for standalone user Skills. Resolve `CODEX_HOME` (default `~/.codex`) for configuration, global `AGENTS.md`, plugins and system resources. On Claude Code or Gemini, take these three from the [host switch](../code-skill/references/skill-host-switch.md#values-that-differ). Preserve `.system`, plugin resources and unique content. Verify the destination before retiring an authorized legacy copy.
 
@@ -89,7 +83,7 @@ On Windows, inherit destination Skill root permissions before restoring private 
 
 ## Publish
 
-For Qin Codex Skill changes, [verify and sync the same release across hosts](references/skill-pack-updates.md#verify-and-sync-a-skill-change). Test all three host settings and both installation layouts locally before committing. Check each installed consumer after delivery. Keep real client evidence separate from local compatibility tests.
+For Qin AI Skill changes, [verify and sync the same release across hosts](references/skill-pack-updates.md#verify-and-sync-a-skill-change). Test all three host settings and both installation layouts locally before committing. Check each installed consumer after delivery. Keep real client evidence separate from local compatibility tests.
 
 Publish only when authorized. The `push` command validates the exact candidate and isolated installation before maintained-source writes, staging, commit or push. Use the current capability catalog and real check results. Retire obsolete tests when the user changes the behavior they cover.
 

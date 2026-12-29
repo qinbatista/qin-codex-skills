@@ -59,7 +59,7 @@ def load_skill_platform_checker(skills_dir):
     return checker_module
 
 
-DEFAULT_REPOSITORY = "qinbatista/qin-codex-skills"
+DEFAULT_REPOSITORY = "qinbatista/qin-ai-skill"
 DEFAULT_SOURCE_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_PROJECT_ROOT = Path.cwd().resolve()
 if (DEFAULT_PROJECT_ROOT.parent.name == "Cache" and RUN_NAME_RE.fullmatch(DEFAULT_PROJECT_ROOT.name)
@@ -158,8 +158,8 @@ GLOBAL_AGENTS_DIRECTIVE = "This template is written only by the explicit `instal
 LEGACY_GLOBAL_AGENTS_DIRECTIVE = "Merge this section into `~/.codex/AGENTS.md` and `~/AGENTS.md`.\n\n"
 GLOBAL_AGENTS_BACKUP_DIRECTORY = "global-agents-backups"
 GLOBAL_AGENTS_BACKUP_MANIFEST = "manifest.json"
-ROUTING_START = "<!-- qin-codex-skills routing -->"
-ROUTING_END = "<!-- /qin-codex-skills routing -->"
+ROUTING_START = "<!-- qin-ai-skill routing -->"
+ROUTING_END = "<!-- /qin-ai-skill routing -->"
 ROUTING_GUIDE = "task-analyze-skill/references/global-skill-routing.md"
 AI_INDEX_STARTUP_START = "<!-- qin-ai-index-startup -->"
 AI_INDEX_STARTUP_END = "<!-- /qin-ai-index-startup -->"
@@ -770,7 +770,7 @@ def copy_skill_directory(source_dir, target_dir, preserve_local=False):
 def path_differs(source_dir, target_dir):
     if not target_dir.exists():
         return True
-    with temporary_workspace("qin-codex-skills-diff-") as sandbox:
+    with temporary_workspace("qin-ai-skill-diff-") as sandbox:
         copy_skill_directory(source_dir, sandbox / "source")
         copy_skill_directory(target_dir, sandbox / "target")
         return subprocess.run(["git", "diff", "--no-index", "--quiet", str(sandbox / "source"), str(sandbox / "target")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **hidden_process_options()).returncode != 0
@@ -826,7 +826,7 @@ def routing_rule(template):
     block = template[template.index(ROUTING_START):template.index(ROUTING_END) + len(ROUTING_END)]
     if block.count(ROUTING_GUIDE) != 1:
         raise RuntimeError("Expected one Skill route in the routing block")
-    group = skill_host.user_skills_root() / "qin-codex-skills"
+    group = skill_host.user_skills_root() / "qin-ai-skill"
     if host_row()["pack_layout"] == "plugin":
         group = group / "skills"
     guide = group / ROUTING_GUIDE
@@ -1569,7 +1569,7 @@ def announce_memory_vault(skills_dir):
 
 
 def remote_changes(repository, skills_dir):
-    with temporary_workspace("qin-codex-skills-") as sandbox:
+    with temporary_workspace("qin-ai-skill-") as sandbox:
         repository_dir = clone_repository(repository, sandbox, read_only=True)
         remote_by_name = {path.name: path for path in skill_directories(repository_dir)}
         return [name for name in PRIMARY_SKILL_ORDER if name not in remote_by_name or path_differs(remote_by_name[name], skills_dir / name)]
@@ -1594,7 +1594,7 @@ def record_pull_state(repository, repository_dir, skills_dir):
 
 
 def pull(repository, skills_dir):
-    with temporary_workspace("qin-codex-skills-") as sandbox:
+    with temporary_workspace("qin-ai-skill-") as sandbox:
         repository_dir = clone_repository(repository, sandbox, read_only=True)
         changed_names = mirror_repository_to_local(repository_dir, skills_dir)
         record_pull_state(repository, repository_dir, skills_dir)
@@ -1630,7 +1630,7 @@ def prepare_repository_snapshot(repository_dir, skills_dir):
 def push_global_snapshot(repository, skills_dir, message, dry_run):
     if not dry_run:
         raise RuntimeError("Installed global Skills are not a publication source. Publish the maintained repository with the push command.")
-    with temporary_workspace("qin-codex-skills-") as sandbox:
+    with temporary_workspace("qin-ai-skill-") as sandbox:
         repository_dir = clone_repository(repository, sandbox, read_only=True)
         copied_names = prepare_repository_snapshot(repository_dir, skills_dir)
         status_text = run_command(["git", "status", "--short"], cwd=repository_dir).stdout.strip()
@@ -1657,11 +1657,11 @@ def publishable_source_path(relative_path):
     if relative_path.as_posix() in {
         ".gitignore", "AGENTS.md", "README.md", "README.zh.md", ".github/workflows/ci.yml",
         ".github/workflows/publish-plugin.yml", ".github/actions/publish-plugin/action.yml",
-        ".github/actions/publish-plugin/publish.py", "plugins/qin-codex-skills/plugin.json",
-        "plugins/qin-codex-skills/skills.json", ".agents/plugins/marketplace.json",
+        ".github/actions/publish-plugin/publish.py", "plugins/qin-ai-skill/plugin.json",
+        "plugins/qin-ai-skill/skills.json", ".agents/plugins/marketplace.json",
     }:
         return True
-    if relative_path.parts[:3] == ("plugins", "qin-codex-skills", "skills"):
+    if relative_path.parts[:3] == ("plugins", "qin-ai-skill", "skills"):
         from install_skill_pack import skill_file
 
         if len(relative_path.parts) < 5 or relative_path.parts[3] not in APPROVED_GLOBAL_SKILL_NAMES:
@@ -1769,7 +1769,11 @@ def selected_publication_paths(source_dir, include_paths):
     paths = []
     for value in include_paths or []:
         path = Path(value)
-        if path.is_absolute() or not path.parts or ".." in path.parts or not publishable_source_path(path):
+        # The rename may retire tracked v1 mirror entries. Never accept new files under the old name.
+        old_root = Path("plugins/qin-codex-skills")
+        retiring = (path.is_relative_to(old_root) and not (source_dir / path).exists()
+                    and publishable_source_path(Path("plugins/qin-ai-skill") / path.relative_to(old_root)))
+        if path.is_absolute() or not path.parts or ".." in path.parts or not (publishable_source_path(path) or retiring):
             raise RuntimeError(f"Refusing non-public or unscoped publication path: {value}")
         target = source_dir / path
         if target.is_dir() or target.is_symlink():
@@ -2051,13 +2055,13 @@ def sync(repository, skills_dir, message):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Sync user global Codex skills with GitHub without putting .git in ~/.agents/skills.")
+    parser = argparse.ArgumentParser(description="Sync user global AI skills with GitHub without putting .git in ~/.agents/skills.")
     parser.add_argument("--repo", default=DEFAULT_REPOSITORY)
     parser.add_argument("--host", choices=skill_host.host_names(), help="Agent host whose Skill root and global guidance apply. Defaults to the detected host, then Codex")
     parser.add_argument("--skills-dir", type=Path)
     subparsers = parser.add_subparsers(dest="command", required=True)
     sync_parser = subparsers.add_parser("sync")
-    sync_parser.add_argument("--message", default="Sync global Codex skills")
+    sync_parser.add_argument("--message", default="Sync global AI skills")
     subparsers.add_parser("preuse")
     pull_parser = subparsers.add_parser("pull")
     pull_parser.add_argument("--repo", dest="pull_repository", default=argparse.SUPPRESS)
@@ -2084,7 +2088,7 @@ def main():
     render_parser.add_argument("--output", type=Path, required=True)
     push_parser = subparsers.add_parser("push")
     push_parser.add_argument("--source-dir", type=Path, default=DEFAULT_SOURCE_DIR)
-    push_parser.add_argument("--message", default="Update global Codex skills")
+    push_parser.add_argument("--message", default="Update global AI skills")
     push_parser.add_argument("--include-path", action="append", default=[], help="Exact task-owned source file to commit; repeat for each file, including generated README changes. Existing commits may be pushed without selecting files.")
     push_parser.add_argument("--include-commit", action="append", default=[], help="Exact full hash of a preexisting task-owned local commit authorized for delivery; repeat for each unpushed commit.")
     args = parser.parse_args()
@@ -2112,7 +2116,7 @@ def main():
         else:
             print("Repository source skills match the deployed global skills.")
         print(f"User global {host_row()['global_guidance']} files are intentionally outside ordinary deployment parity.")
-        push(args.repo, source_dir, "Update global Codex skills", True, status_skills_dir)
+        push(args.repo, source_dir, "Update global AI skills", True, status_skills_dir)
         if deployment_differences:
             raise SystemExit(1)
     elif args.command == "deploy":

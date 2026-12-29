@@ -1,4 +1,4 @@
-"""Check the grouped Qin Codex installation on first use each local day, on any host."""
+"""Check the grouped Qin AI installation on first use each local day, on any host."""
 
 import argparse
 import hashlib
@@ -21,7 +21,7 @@ sys.path.insert(0, str(SCRIPTS))
 import install_skill_pack as installer
 
 
-PACK = "qin-codex-skills"
+PACK = "qin-ai-skill"
 GROUP = Path.home().resolve() / ".agents" / "skills" / PACK
 SCRIPT = "management-skill/scripts/skill_pack_update.py"
 TREE = f"https://api.github.com/repos/qinbatista/{PACK}/git/trees/master?recursive=1"
@@ -85,7 +85,7 @@ def parse_tree(data):
     required = {"plugin.json", SCRIPT, "management-skill/scripts/install_skill_pack.py",
                 "code-skill/scripts/hidden_process.py", "code-skill/scripts/skill_host.py", *(name + "/SKILL.md" for name in SKILLS)}
     if not required.issubset(files):
-        raise ValueError("Missing required Qin Codex files")
+        raise ValueError("Missing required Qin AI files")
     return files
 
 
@@ -141,6 +141,11 @@ def sync_targets(expected):
     targets, status = {}, {}
     for host, row in installer.HOSTS.items():
         group = installer.skills_root(host) / PACK
+        if host == "claude" and installer.shared_link(group, installer.skills_root("codex") / PACK):
+            if status.get("codex") not in ("current", "updated"):
+                raise ValueError(f"Broken shared plugin link: {group}")
+            status[host] = status["codex"]
+            continue
         state = state_path(group)
         if not installer.require_group(group, PACK) or not (group / "plugin.json").is_file():
             status[host] = "absent"
@@ -248,9 +253,9 @@ def check_daily(group, today):
         return result
 
 
-def grouped_hook():
+def grouped_hook(pack=PACK):
     """Identify the old registration exactly so disable preserves other commands."""
-    launch = (f"import pathlib,runpy; p=pathlib.Path.home()/'.agents/skills/{PACK}/{SCRIPT}'; "
+    launch = (f"import pathlib,runpy; p=pathlib.Path.home()/'.agents/skills/{pack}/{SCRIPT}'; "
               "p.is_file() and runpy.run_path(str(p), run_name='__main__')")
     return {
         "matcher": "startup|resume",
@@ -275,13 +280,16 @@ def legacy_hook_registered(home, *, remove=False):
     groups = config["hooks"].setdefault("SessionStart", [])
     if not isinstance(groups, list):
         raise ValueError("Expected a SessionStart array")
-    hook = grouped_hook()
-    matches = [item for item in groups if f"{PACK}/{SCRIPT}" in json.dumps(item)]
-    if matches and matches != [hook]:
-        raise ValueError("Review the existing Qin Codex update command before changing its registration")
+    matches = []
+    for pack in (installer.LEGACY, PACK):
+        found = [item for item in groups if f"{pack}/{SCRIPT}" in json.dumps(item)]
+        if found and found != [grouped_hook(pack)]:
+            raise ValueError("Review the existing Qin AI update command before changing its registration")
+        matches.extend(found)
     if not remove or not matches:
         return bool(matches)
-    groups.remove(hook)
+    for hook in matches:
+        groups.remove(hook)
 
     with tempfile.NamedTemporaryFile(dir=home, delete=False) as stream:
         pending = Path(stream.name)
@@ -345,7 +353,7 @@ def main():
         print(json.dumps({"trigger": "first_use", "registered": registered, "last_check": last_check(group)}))
     except ERRORS as error:
         if args.action == "use":
-            print(f"Qin Codex update skipped: {error}", file=sys.stderr)
+            print(f"Qin AI update skipped: {error}", file=sys.stderr)
             return
         parser.exit(1, f"{error}\n")
 

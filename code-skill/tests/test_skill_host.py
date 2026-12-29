@@ -76,7 +76,7 @@ class SkillHostTests(unittest.TestCase):
 
     def test_selection_prefers_the_setting_then_the_script_home_then_a_marker(self):
         self.assertEqual(skill_host.current_host({"QIN_SKILL_HOST": " Gemini ", "CLAUDECODE": "1"}, OUTSIDE), "gemini")
-        installed = HOME / ".claude" / "skills" / "qin-codex-skills" / "skills" / "code-skill" / "scripts" / "skill_host.py"
+        installed = HOME / ".claude" / "skills" / "qin-ai-skill" / "skills" / "code-skill" / "scripts" / "skill_host.py"
         self.assertEqual(skill_host.current_host({"GEMINI_CLI": "1"}, installed), "claude")
         self.assertEqual(skill_host.current_host({"CLAUDECODE": "1"}, OUTSIDE), "claude")
         self.assertEqual(skill_host.current_host({"GEMINI_CLI": "1"}, OUTSIDE), "gemini")

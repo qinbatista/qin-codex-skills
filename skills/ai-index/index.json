@@ -32,8 +32,8 @@
         {
           "id": "routing-block",
           "file": "task-analyze-skill/assets/global-agents-entry-rule.md",
-          "symbol": "<!-- qin-codex-skills routing -->",
-          "anchor": "<!-- qin-codex-skills routing -->",
+          "symbol": "<!-- qin-ai-skill routing -->",
+          "anchor": "<!-- qin-ai-skill routing -->",
           "summary": "Locate the independently installable routing block."
         },
         {
@@ -766,6 +766,27 @@
           "symbol": "audit_transcript",
           "anchor": "def audit_transcript(",
           "summary": "Fail a replicate that reads out-of-condition files or the user configuration and Skills of any supported host."
+        },
+        {
+          "id": "audit-global-entries",
+          "file": "optimization-skill/scripts/audit_global_skills.py",
+          "symbol": "audit_skill",
+          "anchor": "def audit_skill(skill_dir, skills_root=None):",
+          "summary": "Check entry metadata, references and retired sync names in both package generations."
+        },
+        {
+          "id": "audit-linked-paths",
+          "file": "optimization-skill/scripts/audit_global_skills.py",
+          "symbol": "resolve_reference",
+          "anchor": "def resolve_reference(raw_path, skill_dir, skills_root):",
+          "summary": "Resolve documented paths against the candidate for both shared layouts."
+        },
+        {
+          "id": "audit-linked-paths-test",
+          "file": "optimization-skill/tests/test_audit_global_skills.py",
+          "symbol": "AuditGlobalSkillsTest.test_shared_install_paths_check_the_candidate_before_first_install",
+          "anchor": "def test_shared_install_paths_check_the_candidate_before_first_install(self):",
+          "summary": "Require the packaged Skill and detect a nonexistent helper on a clean host."
         }
       ],
       "features": [
@@ -774,7 +795,10 @@
           "action": "Check commands documented in a Skill.",
           "steps": [
             "skill-command-paths",
-            "validate-script-cache"
+            "validate-script-cache",
+            "audit-global-entries",
+            "audit-linked-paths",
+            "audit-linked-paths-test"
           ],
           "result": "Paths resolve under the appropriate owner with test support isolated.",
           "verify": "Exercise quoted paths, variables and a missing script.",
@@ -784,6 +808,12 @@
               "cause": "A Skill-relative variable was read as a literal folder.",
               "guard": "Resolve known variables against the owning Skill.",
               "check": "Compare a resolvable example with a genuinely missing path."
+            },
+            {
+              "symptom": "An install path fails the release audit before a first install.",
+              "cause": "The checker expanded the path into the local home.",
+              "guard": "Map both shared payload roots to the audited package.",
+              "check": "Resolve a real linked entry and report only the missing helper."
             }
           ]
         }
@@ -883,6 +913,20 @@
           "symbol": "_memory_scope",
           "anchor": "def _memory_scope(project_key, module, task_name=\"\", task_group=\"\", session_id=\"\"):",
           "summary": "Scope legacy identities by the session identifier of any supported host and the pack's task names."
+        },
+        {
+          "id": "renamed-owner",
+          "file": "project-memory-skill/scripts/project_change_memory.py",
+          "symbol": "_registered_owner",
+          "anchor": "def _registered_owner(record_root, *, require_registration=False):",
+          "summary": "Resolve the original vault owner when the Skill checkout has moved."
+        },
+        {
+          "id": "renamed-owner-test",
+          "file": "project-memory-skill/tests/test_project_change_memory.py",
+          "symbol": "RetiredCodexMemoryTests.test_official_skill_owner_preserves_legacy_history_without_matching_other_roots",
+          "anchor": "def test_official_skill_owner_preserves_legacy_history_without_matching_other_roots(self):",
+          "summary": "Match both local checkout names and leave unrelated roots separate."
         }
       ],
       "features": [
@@ -892,7 +936,9 @@
           "steps": [
             "memory-audit",
             "memory-freshness",
-            "memory-recall"
+            "memory-recall",
+            "renamed-owner",
+            "renamed-owner-test"
           ],
           "result": "Only eligible current records inform implementation. Stale records remain pointers.",
           "verify": "Change one bound file, remove a second source and check current, stale and missing cases.",
@@ -931,7 +977,8 @@
       "summary": "Build and publish the skills-only Codex Git marketplace",
       "document": "skills/ai-index/modules/plugin-release.md",
       "sources": [
-        "plugins/qin-codex-skills",
+        "plugins",
+        ".agents/plugins/marketplace.json",
         ".github/actions/publish-plugin",
         ".github/workflows/publish-plugin.yml"
       ],
@@ -968,7 +1015,7 @@
             "publish-plugin-package"
           ],
           "result": "The source and generated plugin share a verified revision.",
-          "verify": "Compare packaged files to the selected source and confirm local-only indexes and tests are excluded.",
+          "verify": "Prepare the renamed mirror and marketplace, check the old mirror is absent and validate installation from the published master archive.",
           "pitfalls": [
             {
               "symptom": "Source is current but installed behavior is old.",
@@ -1514,6 +1561,125 @@
           "symbol": "test_routing_only_preserves_personal_rules_and_resolves_each_installed_guide",
           "anchor": "def test_routing_only_preserves_personal_rules_and_resolves_each_installed_guide(self):",
           "summary": "Verify three paths, repeat installation, restoration and ambiguous markers."
+        },
+        {
+          "id": "setup-shared",
+          "file": "management-skill/scripts/install_skill_pack.py",
+          "symbol": "install_shared",
+          "anchor": "def install_shared(files, scratch=None):",
+          "summary": "Hold the setup lock through registration and retirement of both old groups."
+        },
+        {
+          "id": "configure-hosts",
+          "file": "management-skill/scripts/install_skill_pack.py",
+          "symbol": "configure_hosts",
+          "anchor": "def configure_hosts(files, scratch):",
+          "summary": "Verify the payload and every client entry before retiring old installations."
+        },
+        {
+          "id": "trust-installed",
+          "file": "management-skill/scripts/install_skill_pack.py",
+          "symbol": "trusted_group",
+          "anchor": "def trusted_group(group, name, layout, expected=None):",
+          "summary": "Check local files against the install record, an early release or the exact incoming package."
+        },
+        {
+          "id": "link-shared",
+          "file": "management-skill/scripts/install_skill_pack.py",
+          "symbol": "install_link",
+          "anchor": "def install_link(shell, group):",
+          "summary": "Give Claude Code a plugin pointing at the shared Skill root."
+        },
+        {
+          "id": "check-shared",
+          "file": "management-skill/scripts/install_skill_pack.py",
+          "symbol": "shared_link",
+          "anchor": "def shared_link(shell, group):",
+          "summary": "Recognize the exact manifest and link before reusing or unlinking the plugin."
+        },
+        {
+          "id": "plan-shared-registry",
+          "file": "management-skill/scripts/install_skill_pack.py",
+          "symbol": "registry_plan",
+          "anchor": "def registry_plan(registry, group, remove):",
+          "summary": "Preserve unrelated Gemini entries while replacing old or duplicate registrations."
+        },
+        {
+          "id": "plan-shared-routing",
+          "file": "management-skill/scripts/install_skill_pack.py",
+          "symbol": "routing_plans",
+          "anchor": "def routing_plans(remove=False):",
+          "summary": "Retarget the marked v1 routing block or remove the managed block during uninstall."
+        },
+        {
+          "id": "retire-previous",
+          "file": "management-skill/scripts/install_skill_pack.py",
+          "symbol": "retire_verified",
+          "anchor": "def retire_verified(old, destination, layout, original):",
+          "summary": "Recheck the old installation under lock, transfer Cache and remove verified files."
+        },
+        {
+          "id": "test-single-install",
+          "file": "management-skill/tests/test_skill_pack_update.py",
+          "symbol": "SkillPackUpdateTests.test_single_install_shares_payload_across_all_hosts_and_preserves_neighbors",
+          "anchor": "def test_single_install_shares_payload_across_all_hosts_and_preserves_neighbors(self):",
+          "summary": "Install once and confirm one payload write on sync, then uninstall and reinstall."
+        },
+        {
+          "id": "test-v1-upgrade",
+          "file": "management-skill/tests/test_skill_pack_update.py",
+          "symbol": "SkillPackUpdateTests.test_upgrade_from_both_legacy_layouts_preserves_cache_and_rules",
+          "anchor": "def test_upgrade_from_both_legacy_layouts_preserves_cache_and_rules(self):",
+          "summary": "Upgrade flat and plugin copies, preserve both caches and keep personal instructions."
+        },
+        {
+          "id": "test-setup-retry",
+          "file": "management-skill/tests/test_skill_pack_update.py",
+          "symbol": "SkillPackUpdateTests.test_resume_interrupted_registration_and_reject_concurrent_migration",
+          "anchor": "def test_resume_interrupted_registration_and_reject_concurrent_migration(self):",
+          "summary": "Resume registration after a failure and protect a concurrent install."
+        },
+        {
+          "id": "test-migration-conflict",
+          "file": "management-skill/tests/test_skill_pack_update.py",
+          "symbol": "SkillPackUpdateTests.test_migration_refuses_edited_plugin_and_foreign_link_before_writing",
+          "anchor": "def test_migration_refuses_edited_plugin_and_foreign_link_before_writing(self):",
+          "summary": "Protect unrecognized directories and local edits on migration."
+        },
+        {
+          "id": "publication-scope",
+          "file": "management-skill/scripts/sync_global_skills.py",
+          "symbol": "selected_publication_paths",
+          "anchor": "def selected_publication_paths(source_dir, include_paths):",
+          "summary": "Accept exact tracked deletions of the former package and reject additions to that path."
+        },
+        {
+          "id": "test-linked-host",
+          "file": "management-skill/tests/test_skill_pack_update.py",
+          "symbol": "SkillPackUpdateTests.test_resolved_import_keeps_the_linked_client_and_shared_daily_record",
+          "anchor": "def test_resolved_import_keeps_the_linked_client_and_shared_daily_record(self):",
+          "summary": "Resolve an imported adapter from the shared path and verify the invoking client and daily owner."
+        },
+        {
+          "id": "test-retired-path",
+          "file": "management-skill/tests/test_sync_global_skills_readme.py",
+          "symbol": "SyncGlobalSkillsReadmeTest.test_rename_permits_only_tracked_legacy_mirror_deletions",
+          "anchor": "def test_rename_permits_only_tracked_legacy_mirror_deletions(self):",
+          "summary": "Allow a tracked removal while rejecting a new legacy file or private name."
+        },
+        {
+          "id": "previous-hook",
+          "file": "management-skill/scripts/skill_pack_update.py",
+          "symbol": "legacy_hook_registered",
+          "anchor": "def legacy_hook_registered(home, *, remove=False):",
+          "summary": "Identify exact startup commands under both names and preserve unrelated hooks."
+        },
+        {
+          "id": "previous-hook-test",
+          "file": "management-skill/tests/test_skill_pack_update.py",
+          "symbol": "SkillPackUpdateTests.test_legacy_removal_preserves_other_hooks_and_rejects_conflicts",
+          "anchor": "def test_legacy_removal_preserves_other_hooks_and_rejects_conflicts(self):",
+          "summary": "Check detection and removal of both hook names and reject altered registrations."
         }
       ],
       "features": [
@@ -1625,8 +1791,20 @@
         },
         {
           "id": "host-install",
-          "action": "Install, update or remove the pack for Codex, Claude Code or Gemini.",
+          "action": "Install Qin AI Skill once, migrate v1 groups or remove the shared setup for all clients.",
           "steps": [
+            "setup-shared",
+            "configure-hosts",
+            "trust-installed",
+            "plan-shared-registry",
+            "plan-shared-routing",
+            "link-shared",
+            "check-shared",
+            "retire-previous",
+            "test-single-install",
+            "test-v1-upgrade",
+            "test-setup-retry",
+            "test-migration-conflict",
             "install-host-selection",
             "fetch-skill-pack",
             "install-host-layout",
@@ -1639,11 +1817,20 @@
             "publisher-host-fixture",
             "gate-each-host",
             "gate-host-discovery-test",
-            "gate-each-host-test"
+            "gate-each-host-test",
+            "test-linked-host",
+            "previous-hook",
+            "previous-hook-test"
           ],
-          "result": "The same Skill bytes load from the host's own root, and a later update keeps that layout.",
-          "verify": "Install for each host in an isolated home, compare the inventory with the release, then uninstall and read the registry back. Run the release gate's unit checks as each host.",
+          "result": "Codex and Gemini read the same flat root that Claude Code reaches through its plugin link. Explicit scoped setups keep their layout.",
+          "verify": "Upgrade both old groups, check eight shared entries, preserve both caches, retry, sync and remove. Repeat for separate host layouts.",
           "pitfalls": [
+            {
+              "symptom": "Clients show duplicate Skills after a rename or lose local changes.",
+              "cause": "An old plugin or registry entry survives, or setup deletes an unknown directory by name.",
+              "guard": "Check both old inventories first, verify the shared link and registration, then recheck under lock and preserve each Cache.",
+              "check": "Reject an edited plugin without changing the flat group. Retry an interrupted registration and verify only one entry."
+            },
             {
               "symptom": "The Claude installer can update or remove the Codex group.",
               "cause": "The standalone installer skipped its script home before consulting host markers and the fallback.",
@@ -1675,16 +1862,20 @@
             "sync-host-snapshot",
             "install-skill-pack-group",
             "test-host-conflict",
-            "test-host-absence"
+            "test-host-absence",
+            "check-shared",
+            "test-single-install",
+            "publication-scope",
+            "test-retired-path"
           ],
-          "result": "Codex and registered Gemini share one copy. Claude uses matching files in its own plugin layout.",
+          "result": "The installer links the Claude plugin to the same group used by Codex and registered Gemini. Explicitly separate installations remain supported.",
           "verify": "Fail an outdated mirror, prepare the exact candidate and run all host cases. Check the full published commit, inventories, registration and fresh client results separately.",
           "pitfalls": [
             {
               "symptom": "Switching hosts loads older instructions on the day of a release.",
-              "cause": "The Claude group and the shared group have independent daily records.",
+              "cause": "An independently installed Claude plugin has its own daily record.",
               "guard": "Verify one commit and preflight every installed group before explicit synchronization.",
-              "check": "Change bytes without changing the version and synchronize twice. Verify two writes on the first run and none on the second."
+              "check": "Sync twice. The first change writes once in a linked setup or twice with an independent plugin. The second pass writes nothing."
             }
           ]
         },

@@ -116,8 +116,15 @@ def current_host(environ=None, script=None):
         return _checked(explicit)
     location = Path(script or __file__).expanduser().absolute()
     for name in HOSTS:
-        if _inside(location, host_home(name, environment).expanduser().absolute()):
+        home = host_home(name, environment).expanduser().absolute()
+        if _inside(location, home):
             return name
+        # Some entry scripts resolve their imports to the shared root. Keep the
+        # launching client's path when the entry belongs to this same pack.
+        if script is None and sys.argv and sys.argv[0]:
+            entry = Path(sys.argv[0]).absolute()
+            if _inside(entry, home) and entry.resolve().is_relative_to(location.resolve().parents[2]):
+                return name
     for name, row in HOSTS.items():
         if any(str(environment.get(marker) or "").strip() not in {"", "0"} for marker in row["markers"]):
             return name

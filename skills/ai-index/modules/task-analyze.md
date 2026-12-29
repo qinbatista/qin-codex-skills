@@ -17,3 +17,5 @@ For automatic index mechanics use Management. For the final memory list, follow 
 The [global Skill routing guide](../../../task-analyze-skill/references/global-skill-routing.md) maps related work to installed entries. A user-level Codex `developer_instructions` setting can require this routing across projects without changing their local guidance. Read the effective configuration and exercise a fresh implicit task to verify activation.
 
 The [routing guide](../../../task-analyze-skill/references/global-skill-routing.md#require-routing-across-projects) lists where each host loads the routing paragraph and which installed path it names. The [global template](../../../task-analyze-skill/assets/global-agents-entry-rule.md) names the user Skills root and host home for Codex, Claude Code and Gemini in one sentence and sends other Codex wording to the [host switch](../../../code-skill/references/skill-host-switch.md).
+
+Use the new group name in routing markers and global paths. The shared installer updates existing v1 markers while preserving personal text. Verify the result in the migration tests.

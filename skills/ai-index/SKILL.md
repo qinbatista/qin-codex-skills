@@ -1,9 +1,9 @@
 ---
 name: ai-index
-description: Route qin-codex-skills work to its eight global Skill owners, project testing map and focused operating rules; maintain this repository's concise root contract.
+description: Route qin-ai-skill work to its eight global Skill owners, project testing map and focused operating rules; maintain this repository's concise root contract.
 ---
 
-# qin-codex-skills AI index
+# qin-ai-skill AI index
 
 Start with `project_ai_index.py route --project-root ROOT` from the installed Management Skill to read only the compact module menu. Select `--module ID`, then `--target TARGET` to read the current method or bounded key-line fragment. [index.json](index.json) owns the maintained metadata; do not load the whole manifest for routine navigation. For every local code edit, including tests, use [code navigation](../../management-skill/references/project-ai-index.md#code-navigation), exact-scope memory and only necessary related contracts. Reuse unchanged context and refresh touched targets after edits. The source directories contain the public global Skills; this index is project-only and must never be installed globally or bundled as a plugin Skill.
 

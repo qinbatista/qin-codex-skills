@@ -19,3 +19,5 @@ Tests stay in `project-memory-skill/tests/`, tracked by the [testing Skill](../.
 Use the `source-review` route for [audit_sources](../../../project-memory-skill/scripts/project_knowledge.py) and the `save-outcome` route for [closeout](../../../project-memory-skill/scripts/ending_memory.py). The audit reports evidence identity separately from earlier test status. Protected, missing or mismatched scopes cannot supply current facts. Use the [changed and removed source case](../../../project-memory-skill/tests/test_project_knowledge.py) when changing this boundary. Keep independently verified scopes separate when snapshotting files.
 
 The vault is shared by Codex, Claude Code and Gemini. `vault-location-guard` keeps it outside every host home, and `memory-session-scope` accepts the session identifier of any host from [skill_host.py](../../../code-skill/scripts/skill_host.py). Home owner roots and the `Global Codex Skills` owner keep their names on every host.
+
+Keep the original Global Codex Skills vault owner for both qin-codex-skills and qin-ai-skill. Verify both checkout aliases with the registered owner tests before moving the local checkout.

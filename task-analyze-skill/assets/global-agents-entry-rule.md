@@ -2,10 +2,10 @@ This template is written only by the explicit `install-global-agents` command; d
 
 # Task Lifecycle
 
-<!-- qin-codex-skills routing -->
-Before every change, even without a Skill request, follow the project rules and read `task-analyze-skill/references/global-skill-routing.md` from the installed Qin Codex Skills. Open the matching entries. Check the impact on Codex, Claude Code and Gemini. For shared Skill changes run affected tests under all three host settings.
+<!-- qin-ai-skill routing -->
+Before every change, even without a Skill request, follow the project rules and read `task-analyze-skill/references/global-skill-routing.md` from the installed Qin AI Skill. Open the matching entries. Check the impact on Codex, Claude Code and Gemini. For shared Skill changes run affected tests under all three host settings.
 On every platform keep all keys and credentials in a private, ignored `.env` and read named variables at runtime. Never put values in code, generated clients, logs, Git or deliverables. Apply the credential rules before writing. Require the staged credential audit before every commit and scan every outgoing commit before pushing. Stop on findings or incomplete checks.
-<!-- /qin-codex-skills routing -->
+<!-- /qin-ai-skill routing -->
 
 <!-- qin-ai-index-startup -->
 Before the first runtime-dependent step, follow Management's `references/runtime-preflight.md`. Select a tested interpreter with `management-skill/scripts/skill_runtime.py` and reuse its executable for Qin helpers. Check host and dependency compatibility first. Repair authorized missing software and libraries in scope with the latest compatible stable version, preserve project pins and verify the original operation. Respect read-only, offline and no-update requests.

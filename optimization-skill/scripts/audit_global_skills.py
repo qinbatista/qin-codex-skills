@@ -17,6 +17,7 @@ FORBIDDEN_SKILL_NAME_PATTERNS = (
     "qin-ui-review",
     "qin-codex-auth-swithc",
     "qin-codex-skills-github-sync",
+    "qin-ai-skill-github-sync",
     "qin-git-push-safety",
 )
 LONG_REFERENCE_LINE_LIMIT = 100
@@ -90,8 +91,15 @@ def resolve_reference(raw_path, skill_dir, skills_root):
     clean_path = raw_path.split("#", 1)[0].strip()
     if not clean_path or clean_path.startswith("//") or re.match(r"^[a-z]+://", clean_path):
         return None
-    if clean_path.rstrip("/") in {"~/.agents/skills", "~/.codex", "~/.claude/skills", "~/.claude", "~/.gemini"}:
+    user_root, plugin_root = "~/.agents/skills", "~/.claude/skills"
+    if clean_path.rstrip("/") in {user_root, "~/.codex", plugin_root, "~/.claude", "~/.gemini"}:
         return None
+    # Both installation paths expose this candidate, even on a clean build host.
+    for root in (user_root + "/qin-ai-skill", plugin_root + "/qin-ai-skill/skills"):
+        if clean_path.rstrip("/") == root:
+            return skills_root
+        if clean_path.startswith(root + "/"):
+            return (skills_root / clean_path[len(root) + 1:]).resolve()
     path = Path(clean_path).expanduser()
     if path.is_absolute():
         return path
@@ -177,7 +185,7 @@ def collect_skill_dirs(skills_root):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Audit user global Codex skills against the official skill-creator structure rules.")
+    parser = argparse.ArgumentParser(description="Audit user global AI skills against the official skill-creator structure rules.")
     parser.add_argument("skills_root", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

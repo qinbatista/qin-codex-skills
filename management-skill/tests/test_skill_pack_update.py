@@ -265,12 +265,160 @@ class SkillPackUpdateTests(ProjectCacheTestCase):
         self.assertFalse(updates.legacy_hook_registered(home, remove=True))
         self.assertFalse(updates.legacy_hook_registered(home))
         self.assertEqual(json.loads(path.read_bytes()), original)
-        altered = added.replace(b"startup|resume", b"startup")
+        previous = added.replace(updates.PACK.encode(), updates.installer.LEGACY.encode())
+        path.write_bytes(previous)
+        self.assertTrue(updates.legacy_hook_registered(home))
+        self.assertFalse(updates.legacy_hook_registered(home, remove=True))
+        self.assertEqual(json.loads(path.read_bytes()), original)
+        altered = previous.replace(b"startup|resume", b"startup")
         path.write_bytes(altered)
         with self.assertRaises(ValueError):
             updates.legacy_hook_registered(home, remove=True)
         self.assertEqual(path.read_bytes(), altered)
         self.remote.assert_not_called()
+
+    def isolated_home(self):
+        home = (self.fixture_root / "shared home").resolve()
+        home.mkdir()
+        scope = mock.patch.dict(os.environ, HOME=str(home), USERPROFILE=str(home), CODEX_HOME="",
+                                CLAUDE_CONFIG_DIR="", GEMINI_CLI_HOME="", QIN_SKILLS_OFFLINE="0")
+        scope.start()
+        self.addCleanup(scope.stop)
+        self.assertEqual(Path.home().resolve(), home)
+        installer = updates.installer
+        return (installer.skills_root("codex") / updates.PACK, installer.skills_root("claude") / updates.PACK,
+                installer.host_home("gemini") / "config/skills.json")
+
+    def command(self, *arguments):
+        with mock.patch.object(sys, "argv", ["installer", *arguments]), mock.patch("builtins.print"), \
+                mock.patch.object(updates.installer, "fetch_pack", return_value=self.archive()) as fetch:
+            updates.installer.main()
+        if arguments[0] == "uninstall":
+            fetch.assert_not_called()
+        else:
+            fetch.assert_called_once_with(updates.PACK)
+
+    def previous_group(self, group, layout):
+        installer = updates.installer
+        package = installer.package_files(self.archive(), updates.PACK)
+        package[Path("plugin.json")] = (json.dumps({"name": installer.LEGACY, "version": "1.7.4"}).encode(), 0)
+        old = group.with_name(installer.LEGACY)
+        for path, (contents, _) in installer.layout_files(package, layout).items():
+            target = old / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(contents)
+        installer.record_installation(old, installer.LEGACY, package)
+        (old / "Cache/keep").write_bytes(layout.encode())
+        return old
+
+    def test_single_install_shares_payload_across_all_hosts_and_preserves_neighbors(self):
+        group, shell, registry = self.isolated_home()
+        registry.parent.mkdir(parents=True)
+        registry.write_text(json.dumps({"entries": [{"path": "~/other"}], "keep": 1}))
+        self.command("install")
+        linked = shell / "skills"
+        self.assertTrue(linked.samefile(group))
+        self.assertTrue(updates.installer.shared_link(shell, group))
+        for name in updates.SKILLS:
+            self.assertTrue((linked / name / "SKILL.md").samefile(group / name / "SKILL.md"))
+        self.assertEqual(updates.sync_targets(self.release())[1], {h: "current" for h in updates.installer.HOSTS})
+        registry_bytes = registry.read_bytes()
+        (group / "Cache/retain").write_bytes(b"keep")
+        self.command("install", updates.PACK)
+        self.assertEqual(registry_bytes, registry.read_bytes())
+        self.files["code-skill/SKILL.md"] = b"new"
+        commit = "c" * 40
+        with mock.patch.object(updates.installer, "fetch_pack", return_value=self.archive(commit)), \
+                mock.patch.object(updates.installer, "apply_pack", wraps=updates.installer.apply_pack) as write:
+            self.assertEqual(set(updates.sync_release(commit)["hosts"].values()), {"updated"})
+            self.assertEqual(write.call_count, 1)
+        self.assertEqual((linked / "code-skill/SKILL.md").read_bytes(), b"new")
+        self.command("uninstall")
+        self.assertFalse(linked.is_symlink())
+        self.assertEqual((group / "Cache/retain").read_bytes(), b"keep")
+        self.assertEqual(json.loads(registry.read_bytes()), {"entries": [{"path": "~/other"}], "keep": 1})
+        self.command("install")
+        self.assertTrue(linked.samefile(group))
+
+    def test_resolved_import_keeps_the_linked_client_and_shared_daily_record(self):
+        group, shell, _ = self.isolated_home()
+        root = Path(__file__).resolve().parents[2]
+        helper = "code-skill/scripts/skill_host.py"
+        self.files[helper] = (root / helper).read_bytes()
+        self.command("install")
+        entry = shell / "skills" / updates.SCRIPT
+        with mock.patch.object(sys, "argv", [str(entry)]), mock.patch.object(updates, "__file__", str(entry)):
+            current = runpy.run_path(str(group / helper))["current_host"]
+            self.assertEqual(current({"GEMINI_CLI": "1"}), "claude")
+            self.assertEqual(current({"QIN_SKILL_HOST": "gemini"}), "gemini")
+            self.assertEqual(updates.owned_group(), group)
+            updates.on_use()
+            self.remote.assert_not_called()
+
+    def test_upgrade_from_both_legacy_layouts_preserves_cache_and_rules(self):
+        group, shell, registry = self.isolated_home()
+        old = self.previous_group(group, "flat")
+        old_shell = self.previous_group(shell, "plugin")
+        rules = updates.installer.host_home("claude") / "CLAUDE.md"
+        legacy = updates.installer.LEGACY
+        custom = f"user text about {legacy}\n"
+        rules.write_text(custom + f"<!-- {legacy} routing -->\n{legacy}\n<!-- /{legacy} routing -->\n")
+        registry.parent.mkdir(parents=True)
+        registry.write_text(json.dumps({"entries": [{"path": str(old), "label": "keep"}, {"path": str(group)}]}))
+        self.command("update", legacy)
+        self.assertFalse(old.exists() or old_shell.exists())
+        self.assertTrue((shell / "skills").samefile(group))
+        self.assertEqual((group / "Cache/keep").read_bytes(), b"flat")
+        self.assertEqual((shell / "Cache/keep").read_bytes(), b"plugin")
+        self.assertEqual(json.loads(registry.read_bytes())["entries"],
+                         [{"path": "~/.agents/skills/" + updates.PACK, "label": "keep"}])
+        self.assertTrue(rules.read_text().startswith(custom))
+        self.assertEqual(rules.read_text().count(updates.PACK), 3)
+        self.assertEqual(updates.last_check(group)["result"], "current")
+        self.command("update")
+        self.assertEqual((shell / "Cache/keep").read_bytes(), b"plugin")
+
+        self.command("uninstall")
+        self.assertEqual(rules.read_text().strip(), custom.strip())
+
+    def test_resume_interrupted_registration_and_reject_concurrent_migration(self):
+        group, shell, registry = self.isolated_home()
+        installer = updates.installer
+        old = self.previous_group(group, "flat")
+        with mock.patch.object(installer, "install_link", side_effect=OSError("busy")), \
+                mock.patch.object(sys, "stderr"), self.assertRaises(SystemExit):
+            self.command("install")
+        self.assertTrue(old.exists())
+        self.assertFalse(registry.exists())
+        lock = group.parent / f".{updates.PACK}.setup-lock"
+        lock.mkdir()
+        with mock.patch.object(sys, "stderr"), self.assertRaises(SystemExit):
+            self.command("update")
+        self.assertTrue(old.exists())
+        lock.rmdir()
+        self.command("update")
+        self.assertTrue(installer.shared_link(shell, group))
+        self.assertFalse(old.exists())
+        self.assertEqual((group / "Cache/keep").read_bytes(), b"flat")
+
+    def test_migration_refuses_edited_plugin_and_foreign_link_before_writing(self):
+        group, shell, registry = self.isolated_home()
+        old = self.previous_group(group, "flat")
+        old_shell = self.previous_group(shell, "plugin")
+        local = old_shell / "skills/code-skill/SKILL.md"
+        local.write_bytes(b"my changes")
+        with mock.patch.object(sys, "stderr"), self.assertRaises(SystemExit):
+            self.command("update")
+        self.assertEqual(local.read_bytes(), b"my changes")
+        self.assertTrue(old.is_dir())
+        self.assertFalse(group.exists() or registry.exists())
+        local.write_bytes(self.files["code-skill/SKILL.md"])
+        shell.mkdir()
+        (shell / "notes.md").write_bytes(b"private")
+        with mock.patch.object(sys, "stderr"), self.assertRaises(SystemExit):
+            self.command("install")
+        self.assertEqual((shell / "notes.md").read_bytes(), b"private")
+        self.assertFalse(group.exists() or registry.exists())
 
     def installed_hosts(self, hosts):
         home = (self.fixture_root / "hosts").resolve()

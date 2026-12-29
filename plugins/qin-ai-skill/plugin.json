@@ -1,0 +1,17 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "qin-ai-skill",
+  "version": "2.0.0",
+  "description": "Eight skills for Codex, Claude Code, Gemini and Antigravity covering task delivery, coding, prompting, verification, optimization, memory, and project management.",
+  "repository": "https://github.com/qinbatista/qin-ai-skill",
+  "author": { "name": "Qin" },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Qin AI Skill",
+        "shortDescription": "Task workflow, coding, prompts, verification, and project memory",
+        "category": "Productivity"
+      }
+    }
+  }
+}

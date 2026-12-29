@@ -28,7 +28,7 @@ PROJECT_TESTING_SKILL_RELATIVE_PATH = Path(".agents/skills/testing-skill")
 PROJECT_AI_INDEX_SKILL_RELATIVE_PATH = Path("skills/ai-index")
 PLUGIN_RELEASE_INPUTS = (
     Path(".agents/plugins/marketplace.json"),
-    Path("plugins/qin-codex-skills"),
+    Path("plugins/qin-ai-skill"),
     Path(".github/actions/publish-plugin"),
     Path(".github/workflows/publish-plugin.yml"),
 )
@@ -183,7 +183,7 @@ def candidate_layouts(project_root: Path, deployed_root: Path, managed_skills: l
         raise RuntimeError("global AGENTS asset is missing its explicit-install directive")
     configured_cache_root = os.environ.get("CODEX_PROJECT_CACHE_ROOT")
     structural_agents_path = project_root / "AGENTS.md"
-    structural_agents = structural_agents_path.read_text(encoding="utf-8") if structural_agents_path.is_file() else "# qin-codex-skills\n"
+    structural_agents = structural_agents_path.read_text(encoding="utf-8") if structural_agents_path.is_file() else "# qin-ai-skill\n"
     if layout_run_root is None:
         layout_scope = task_artifact_scope(project_root, "global-skill-regression-candidates", borrowed_root=configured_cache_root)
     else:

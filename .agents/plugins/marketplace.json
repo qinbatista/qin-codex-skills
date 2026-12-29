@@ -1,14 +1,14 @@
 {
-  "name": "qin-codex-skills",
+  "name": "qin-ai-skill",
   "interface": {
-    "displayName": "Qin Codex Skills"
+    "displayName": "Qin AI Skill"
   },
   "plugins": [
     {
-      "name": "qin-codex-skills",
+      "name": "qin-ai-skill",
       "source": {
         "source": "local",
-        "path": "./plugins/qin-codex-skills"
+        "path": "./plugins/qin-ai-skill"
       },
       "policy": {
         "installation": "AVAILABLE",

@@ -72,7 +72,7 @@ class RetiredCodexMemoryTests(unittest.TestCase):
     def test_official_skill_owner_preserves_legacy_history_without_matching_other_roots(self):
         with tempfile.TemporaryDirectory(dir=self.cache) as temporary, mock.patch.object(MEMORY.Path, "home", return_value=Path(temporary)):
             home = Path(temporary)
-            for directory in (".agents/skills/project-memory-skill", ".codex/skills/project-memory-skill", "Documents/AIProject/qin-codex-skills"):
+            for directory in (".agents/skills/project-memory-skill", ".codex/skills/project-memory-skill", "Documents/AIProject/qin-codex-skills", "Documents/AIProject/qin-ai-skill"):
                 self.assertEqual(MEMORY._registered_owner(home / directory), "Global Codex Skills")
             for directory in (".agents/worktrees/game", ".agents/plugins/plugin", ".agents/cache/session", ".codex/sessions/task", ".codex/plugins/plugin"):
                 self.assertIsNone(MEMORY._registered_owner(home / directory))

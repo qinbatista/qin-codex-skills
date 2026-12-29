@@ -63,6 +63,18 @@ class AuditGlobalSkillsTest(unittest.TestCase):
             self.assertEqual([], audit_result["errors"])
             self.assertEqual([], list(home.iterdir()))
 
+    def test_shared_install_paths_check_the_candidate_before_first_install(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            flat = "~/.agents/skills/qin-ai-skill"
+            linked = "~/.claude/skills/qin-ai-skill/skills"
+            missing = linked + "/checked-skill/scripts/missing.py"
+            skill = self.write_skill(root, "checked-skill",
+                                     f"Install in `{flat}/`. Check `{linked}/checked-skill/SKILL.md` and `{missing}`.")
+            self.assertEqual(audit_global_skills.resolve_reference(flat, skill, root), root)
+            self.assertEqual(audit_global_skills.audit_skill(skill, root)["errors"],
+                             ["missing command/reference path: " + missing])
+
     def test_missing_helpers_below_documented_install_roots_are_still_reported(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             skills_root = Path(temporary_directory)

@@ -4,7 +4,7 @@ Apply the current project's startup and source-owner rules first. Select by the 
 
 Before **every change**, including configuration, documentation and generated files, apply the [three-host check](../../code-skill/references/skill-host-switch.md#change-every-host-together) and [credential rules](../../code-skill/references/credentials.md). Keep all keys in a private, ignored `.env`. Open Code for credential use on any platform and Workflow before staging, committing or pushing. This applies without an explicit Skill request.
 
-Follow the links relative to this guide so the Skills come from the same installation. For explicit invocation, use the name Codex lists, such as `$code-skill` for the grouped install or `$qin-codex-skills:code-skill` for the plugin. Claude Code lists `/qin-codex-skills:code-skill`. On Gemini, name the Skill in the request. If an optional pack is absent, report that entry as unavailable and use the applicable project workflow.
+Follow the links relative to this guide so the Skills come from the same installation. For explicit invocation, use the name Codex lists, such as `$code-skill` for the grouped install or `$qin-ai-skill:code-skill` for the plugin. Claude Code lists `/qin-ai-skill:code-skill`. On Gemini, name the Skill in the request. If an optional pack is absent, report that entry as unavailable and use the applicable project workflow.
 
 | Work | Required entry |
 | --- | --- |
@@ -23,22 +23,22 @@ For language, platform or feature-specific work, also match the descriptions of 
 
 ## Require routing across projects
 
-For a grouped installation and an explicit request for default routing, run `python -B management-skill/scripts/sync_global_skills.py --host HOST install-global-agents --source-dir ROOT --routing-only` from the pack for each selected host. Use `codex`, `claude` or `gemini` and the loaded pack root containing the eight Skills. This preserves unrelated guidance and installs only the marked rule in the host's global guidance file. Check the resolved route and any shadowing override. Installations and updates of the pack alone leave global guidance untouched. Remove only that block when uninstalling.
+For a grouped installation and an explicit request for default routing, run `python -B management-skill/scripts/sync_global_skills.py --host HOST install-global-agents --source-dir ROOT --routing-only` from the pack for each selected host. Use `codex`, `claude` or `gemini` and the loaded pack root containing the eight Skills. This preserves unrelated guidance and installs only the marked rule in the host's global guidance file. Check the resolved route and any shadowing override. Setup adds no new routing by default. A v1 upgrade retargets existing marked blocks. Shared uninstall removes only the managed block.
 
-For manual setup use one of the following alternatives. The example below assumes the grouped user installation. For a plugin-only setup, replace the instruction to read the fixed path with an instruction to open the routing guide linked from the installed `$qin-codex-skills:task-analyze-skill`.
+For manual setup use one of the following alternatives. The example below assumes the grouped user installation. For a plugin-only setup, replace the instruction to read the fixed path with an instruction to open the routing guide linked from the installed `$qin-ai-skill:task-analyze-skill`.
 
 Set `developer_instructions` in the Codex user `config.toml` under `CODEX_HOME` (default `~/.codex`). Append the paragraph to the existing value when that key is already present. [Codex configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
 
 ```toml
 developer_instructions = """
-For tasks involving Qin's project workflow, code, prompts, verification, optimization, project memory, Skill management or another installed Qin Skill, follow the applicable project's startup and source-owner rules. Read ~/.agents/skills/qin-codex-skills/task-analyze-skill/references/global-skill-routing.md and open every matching installed SKILL.md before the corresponding work, even if the user does not name a Skill.
+For tasks involving Qin's project workflow, code, prompts, verification, optimization, project memory, Skill management or another installed Qin Skill, follow the applicable project's startup and source-owner rules. Read ~/.agents/skills/qin-ai-skill/task-analyze-skill/references/global-skill-routing.md and open every matching installed SKILL.md before the corresponding work, even if the user does not name a Skill.
 """
 ```
 
 On another host, put the same paragraph where that host loads user instructions and name that host's installed path.
 
 - Codex: `developer_instructions` in `config.toml`, with the path above.
-- Claude Code: global `CLAUDE.md` under `CLAUDE_CONFIG_DIR` (default `~/.claude`), with `~/.claude/skills/qin-codex-skills/skills/task-analyze-skill/references/global-skill-routing.md`.
+- Claude Code: global `CLAUDE.md` under `CLAUDE_CONFIG_DIR` (default `~/.claude`), with `~/.claude/skills/qin-ai-skill/skills/task-analyze-skill/references/global-skill-routing.md`.
 - Gemini: global `GEMINI.md` in `~/.gemini`, with the Codex path.
 
 Verify in a fresh session with an ordinary task and check that it opens the installed Skill. Remove the routing paragraph from the user setting when uninstalling the pack.

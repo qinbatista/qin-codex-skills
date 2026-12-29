@@ -461,7 +461,7 @@ with publisher.temporary_workspace("check-") as directory:
         self.assertEqual(readme, expected)
         self.assertLess(len(template.split()), 600)
         self.assertNotIn("<!-- EXECUTION_DOMAIN_TABLE -->", readme)
-        for concept in ("This repository maintains eight global Codex skills", "## What each skill does", "implementation steps", "skip missing memory", "in the active task", "project testing Skills", "real affected-case checks", "Codex chats and sessions remain user-managed", "Project memories stay isolated", "At completion, summarize actual Skill names, steps and reasons once"):
+        for concept in ("This repository maintains eight global AI skills", "## What each skill does", "implementation steps", "skip missing memory", "in the active task", "project testing Skills", "real affected-case checks", "Codex chats and sessions remain user-managed", "Project memories stay isolated", "At completion, summarize actual Skill names, steps and reasons once"):
             self.assertIn(concept, readme)
         self.assertNotIn("Every progress update and phase transition repeats Skill names", readme)
         for skill_name in sync_global_skills.PRIMARY_SKILL_ORDER:
@@ -494,7 +494,7 @@ with publisher.temporary_workspace("check-") as directory:
         expected = template
         self.assertEqual(readme, expected)
         self.assertLess(len(template.splitlines()), 80)
-        for concept in ("eight reusable global Codex Skills", "## Skill responsibilities", "Preview the objective", "skip absent matching memory", "in the active task", "project testing Skill", "Verify the real affected case", "in Obsidian", "Each project owns its own memory", "At completion, report the exact Skills used", "AI-index guidance, and durable memory in English"):
+        for concept in ("eight reusable global AI Skills", "## Skill responsibilities", "Preview the objective", "skip absent matching memory", "in the active task", "project testing Skill", "Verify the real affected case", "in Obsidian", "Each project owns its own memory", "At completion, report the exact Skills used", "AI-index guidance, and durable memory in English"):
             self.assertIn(concept, readme)
         self.assertNotRegex(readme, r"[\u3400-\u9fff]")
         for skill_name in sync_global_skills.PRIMARY_SKILL_ORDER:
@@ -505,10 +505,11 @@ with publisher.temporary_workspace("check-") as directory:
             with self.subTest(language=language):
                 readme = sync_global_skills.build_readme(self.primary_skill_paths(), language=language)
                 for concept in (
-                    "install_skill_pack.py install qin-codex-skills",
-                    "install_skill_pack.py update qin-codex-skills",
-                    "install_skill_pack.py uninstall qin-codex-skills",
-                    "~/.agents/skills/qin-codex-skills/<skill>/SKILL.md",
+                    "install_skill_pack.py install qin-ai-skill",
+                    "install_skill_pack.py update qin-ai-skill",
+                    "install_skill_pack.py uninstall qin-ai-skill",
+                    "~/.agents/skills/qin-ai-skill/<skill>/SKILL.md",
+                    "update qin-codex-skills", "Adapt another client", "Antigravity",
                     "replaces the whole directory", "--include-path", "--include-commit", "configured upstream",
                 ):
                     self.assertIn(concept, readme)
@@ -517,7 +518,7 @@ with publisher.temporary_workspace("check-") as directory:
                 self.assertNotIn("shell=True", readme)
 
     def test_grouped_install_replaces_one_directory_and_keeps_other_skills(self):
-        pack = "qin-codex-skills"
+        pack = "qin-ai-skill"
         release = io.BytesIO()
         with zipfile.ZipFile(release, "w") as archive:
             prefix = f"release/plugins/{pack}/"
@@ -543,7 +544,7 @@ with publisher.temporary_workspace("check-") as directory:
             self.assertEqual(list(root.iterdir()), [unrelated])
 
     def test_grouped_install_keeps_live_cache_through_update_uninstall_and_reinstall(self):
-        pack = "qin-codex-skills"
+        pack = "qin-ai-skill"
         files = {
             PurePosixPath("plugin.json"): (json.dumps({"name": pack}).encode(), 0),
             PurePosixPath("code-skill/SKILL.md"): (b"first", 0),
@@ -578,7 +579,7 @@ with publisher.temporary_workspace("check-") as directory:
             self.assertEqual(work.read_bytes(), b"uncommitted")
 
     def test_grouped_install_rolls_back_failed_replacement_around_cache(self):
-        pack = "qin-codex-skills"
+        pack = "qin-ai-skill"
         files = {PurePosixPath("plugin.json"): (json.dumps({"name": pack}).encode(), 0),
                  PurePosixPath("code-skill/SKILL.md"): (b"new", 0)}
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -611,7 +612,7 @@ with publisher.temporary_workspace("check-") as directory:
         if not (SKILLS_DIR / ".github/workflows/publish-plugin.yml").is_file():
             self.skipTest("The GitHub Action ships with the source checkout")
         action = SKILLS_DIR / ".github/actions/publish-plugin/publish.py"
-        pack = "qin-codex-skills"
+        pack = "qin-ai-skill"
         source = self.fixture_root / "source"
         remote = self.fixture_root / "release.git"
         sync_global_skills.run_command(["git", "init", "--initial-branch=master", str(source)])
@@ -1352,7 +1353,7 @@ with publisher.temporary_workspace("check-") as directory:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_text(personal, encoding="utf-8")
                     root = sync.skill_host.user_skills_root()
-                    group = root / "qin-codex-skills"
+                    group = root / "qin-ai-skill"
                     guide = (group / "skills" if host == "claude" else group) / sync.ROUTING_GUIDE
                     guide.parent.mkdir(parents=True, exist_ok=True)
                     guide.write_text("route", encoding="utf-8")
@@ -1501,6 +1502,23 @@ with publisher.temporary_workspace("check-") as directory:
             [],
         )
 
+    def test_rename_permits_only_tracked_legacy_mirror_deletions(self):
+        root = self.fixture_root / "retire"
+        root.mkdir()
+        old = Path("plugins/qin-codex-skills/plugin.json")
+        target = root / old
+        target.parent.mkdir(parents=True)
+        target.write_text("{}")
+        select = sync_global_skills.selected_publication_paths
+        sync_global_skills.run_command(["git", "init", "--quiet", str(root)])
+        sync_global_skills.run_command(["git", "add", "--", old.as_posix()], cwd=root)
+        with self.assertRaisesRegex(RuntimeError, "non-public"):
+            select(root, [old.as_posix()])
+        target.unlink()
+        self.assertEqual(select(root, [old.as_posix()]), [old])
+        with self.assertRaisesRegex(RuntimeError, "non-public"):
+            select(root, [old.with_name("private.json").as_posix()])
+
     def test_publishable_source_paths_exclude_unrelated_or_private_content(self):
         self.assertTrue(sync_global_skills.publishable_source_path(Path("verify-skill/SKILL.md")))
         self.assertTrue(sync_global_skills.publishable_source_path(Path(".agents/skills/testing-skill/SKILL.md")))
@@ -1511,9 +1529,9 @@ with publisher.temporary_workspace("check-") as directory:
         self.assertTrue(sync_global_skills.publishable_source_path(Path(".github/workflows/ci.yml")))
         self.assertTrue(sync_global_skills.publishable_source_path(Path(".github/workflows/publish-plugin.yml")))
         self.assertTrue(sync_global_skills.publishable_source_path(Path(".github/actions/publish-plugin/publish.py")))
-        self.assertTrue(sync_global_skills.publishable_source_path(Path("plugins/qin-codex-skills/plugin.json")))
+        self.assertTrue(sync_global_skills.publishable_source_path(Path("plugins/qin-ai-skill/plugin.json")))
         self.assertTrue(sync_global_skills.publishable_source_path(Path(".agents/plugins/marketplace.json")))
-        native = Path("plugins/qin-codex-skills/skills")
+        native = Path("plugins/qin-ai-skill/skills")
         self.assertTrue(sync_global_skills.publishable_source_path(native / "code-skill/SKILL.md"))
         self.assertFalse(sync_global_skills.publishable_source_path(native / "code-skill/tests/test_private.py"))
         self.assertFalse(sync_global_skills.publishable_source_path(native / "unknown-skill/SKILL.md"))

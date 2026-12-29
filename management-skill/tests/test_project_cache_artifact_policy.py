@@ -435,8 +435,8 @@ class ProjectCacheArtifactPolicyTests(unittest.TestCase):
     )
     def test_installed_skill_entries_have_the_same_external_contract(self):
         installed_root = SYNC.skill_host.user_skills_root()
-        group = installed_root / "qin-codex-skills"
-        if (group / "plugin.json").is_file():
+        group = installed_root / "qin-ai-skill"
+        if (group / "plugin.json").is_file() or (group / ".claude-plugin" / "plugin.json").is_file():
             installed_root = group / "skills" if SYNC.host_row()["pack_layout"] == "plugin" else group
         for skill in PRIMARY_SKILLS:
             with self.subTest(skill=skill):

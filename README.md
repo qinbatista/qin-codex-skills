@@ -1,36 +1,31 @@
-# qin-codex-skills
+# qin-ai-skill
 
-This repository maintains eight global Codex skills for general software work. They work the same way on Codex, Claude Code and Gemini.
+This repository maintains eight global AI skills for general software work. Install once for Codex, Claude Code, Gemini and Antigravity.
 
 ## Install the global Skill pack
 
-Paste this into an AI assistant with a local terminal.
+Download [install_skill_pack.py](https://raw.githubusercontent.com/qinbatista/qin-ai-skill/master/management-skill/scripts/install_skill_pack.py). Run once per user from the download folder with Python 3. On Windows use `py -3` in place of `python3`.
 
-```text
-Install qin-codex-skills on this computer using the Python 3 installer at
-https://raw.githubusercontent.com/qinbatista/qin-codex-skills/master/management-skill/scripts/install_skill_pack.py
-Run its install qin-codex-skills action and verify the eight SKILL.md files
-under ~/.agents/skills/qin-codex-skills/. Report the installed Skill names.
+```sh
+python3 -IB install_skill_pack.py install qin-ai-skill
 ```
 
-For manual setup, save [install_skill_pack.py](https://raw.githubusercontent.com/qinbatista/qin-codex-skills/master/management-skill/scripts/install_skill_pack.py) and run it from the download directory.
+**Upgrading from v1?** Download the new installer and run `python3 -IB install_skill_pack.py update qin-codex-skills` once. It checks both old copies, connects all three clients and retires verified copies. Save local edits separately. Unknown changes stop migration.
 
-| Host | Command |
-| --- | --- |
-| macOS or Linux | `python3 -B install_skill_pack.py install qin-codex-skills` |
-| Windows PowerShell | `py -3 -B install_skill_pack.py install qin-codex-skills` |
+Start a fresh session. All clients read the same eight Skills.
 
-The installer selects the running agent. Add `--host codex`, `--host claude` or `--host gemini` to choose one.
-
-| Agent | Installed Skill | Select it with |
+| Client | Discovery | Try |
 | --- | --- | --- |
-| Codex | `~/.agents/skills/qin-codex-skills/<skill>/SKILL.md` | `$code-skill` |
-| Claude Code | `~/.claude/skills/qin-codex-skills/skills/<skill>/SKILL.md` | `/qin-codex-skills:code-skill` |
-| Gemini | The Codex folder, listed in `~/.gemini/config/skills.json` | The Skill name |
+| Codex | `~/.agents/skills/qin-ai-skill/<skill>/SKILL.md` | `$code-skill` |
+| Claude Code | Plugin link at `~/.claude/skills/qin-ai-skill/skills/` | `/qin-ai-skill:code-skill` |
+| Gemini / Antigravity | Shared path in `~/.gemini/config/skills.json` | Name `code-skill` |
 
-[Host differences](code-skill/references/skill-host-switch.md) are listed in one table. `install_skill_pack.py update qin-codex-skills` replaces the whole directory from the published package. `install_skill_pack.py uninstall qin-codex-skills` removes the pack. [Installation checks](management-skill/assets/readme/examples.md#check-an-installation-and-publish-source) · [Codex Skill discovery](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+First use checks once per local day. A manual update replaces the whole directory of managed files. Both actions preserve Cache and apply to all linked clients.
 
-Grouped Skills [check for updates](management-skill/references/skill-pack-updates.md) on first use each local day. Opening or resuming Codex leaves unused packs alone. An unchanged pack stays in place. For an older install, run the current installer’s `update qin-codex-skills` once after saving local edits.
+- Update with `python3 -IB install_skill_pack.py update qin-ai-skill`.
+- Remove with `python3 -IB install_skill_pack.py uninstall qin-ai-skill`.
+
+[Installation, migration and verification](management-skill/references/skill-pack-updates.md) · [Adapt another client](code-skill/references/skill-host-switch.md#add-another-client)
 
 ## What each skill does
 
@@ -38,7 +33,7 @@ Grouped Skills [check for updates](management-skill/references/skill-pack-update
 | --- | --- | --- |
 | [Task Analyze](task-analyze-skill/SKILL.md) | Defines the result and follows work through delivery. | [Fix a CSV import](management-skill/assets/readme/examples.md#define-the-finish-line) |
 | [Workflow](workflow-skill/SKILL.md) | Coordinates execution, recovery and cleanup. | [Retry a build or test](management-skill/assets/readme/examples.md#retry-a-build-or-test) |
-| [Code](code-skill/SKILL.md) | Guides ownership, structure and portable code. | [Write Python](management-skill/assets/readme/examples.md#write-a-python-input-boundary) · [Organize a project](management-skill/assets/readme/examples.md#organize-a-project) · [Replay the Python coding tests](https://github.com/qinbatista/qin-codex-skills/blob/master/.agents/skills/testing-skill/references/codex-python-writing.md) |
+| [Code](code-skill/SKILL.md) | Guides ownership, structure and portable code. | [Write Python](management-skill/assets/readme/examples.md#write-a-python-input-boundary) · [Organize a project](management-skill/assets/readme/examples.md#organize-a-project) · [Replay the Python coding tests](https://github.com/qinbatista/qin-ai-skill/blob/master/.agents/skills/testing-skill/references/codex-python-writing.md) |
 | [Prompt](prompt-skill/SKILL.md) | Specifies repeatable AI behavior and output. | [Define a JSON response](management-skill/assets/readme/examples.md#specify-a-prompt-response) |
 | [Verify](verify-skill/SKILL.md) | Checks the actual behavior or output. | [Exercise the importer](management-skill/assets/readme/examples.md#verify-the-real-entry-point) |
 | [Project Memory](project-memory-skill/SKILL.md) | Recalls and records durable project facts in Obsidian. | [Recall a method contract](management-skill/assets/readme/examples.md#recall-and-record-project-decisions) |
