@@ -81,7 +81,7 @@
     },
     {
       "id": "workflow",
-      "summary": "Independent assignments, shared writers, immediate scoped Git delivery, linear history, remote verification and project Cache ownership",
+      "summary": "Independent assignments, shared writers, Git working modes, immediate scoped Git delivery, linear history, remote verification and project Cache ownership",
       "document": "skills/ai-index/modules/workflow.md",
       "sources": [
         "workflow-skill"
@@ -103,6 +103,34 @@
           "symbol": "check_linear_history",
           "anchor": "def check_linear_history(repo, base, tip):",
           "summary": "Check ancestry and reject outgoing merges before a push. The adjacent verify_remote_tip checks local HEAD and the exact branch at the push URL after delivery."
+        },
+        {
+          "id": "git-mode-report",
+          "file": "workflow-skill/scripts/git_mode.py",
+          "symbol": "inspect_repository",
+          "anchor": "def inspect_repository(repo, fetch=False, language=\"en\"):",
+          "summary": "Read the primary and integration branches, pick the default Fast, Team or Worktree mode, build the branch notice and collect leftovers. The CLI exits 1 under --require-clean while a leftover remains."
+        },
+        {
+          "id": "git-mode-worktrees",
+          "file": "workflow-skill/scripts/git_mode.py",
+          "symbol": "_worktree_findings",
+          "anchor": "def _worktree_findings(root, common_dir, base, base_ref):",
+          "summary": "Report unsaved files, stopped operations and missing or landed worktrees for every checkout. A clean worktree with no commits stays an attention item because another session may own it."
+        },
+        {
+          "id": "git-mode-branches",
+          "file": "workflow-skill/scripts/git_mode.py",
+          "symbol": "_branch_findings",
+          "anchor": "def _branch_findings(root, remote, lasting, current, linked, base, base_ref, checked_out):",
+          "summary": "Report unpublished commits, merged branches to delete, unowned unmerged branches to ask about and open features to keep synced."
+        },
+        {
+          "id": "git-mode-test",
+          "file": "workflow-skill/tests/test_git_modes.py",
+          "symbol": "GitModeTests",
+          "anchor": "class GitModeTests(ProjectCacheTestCase):",
+          "summary": "Exercise each mode and every leftover kind in real repositories with a local bare remote, and keep the entries and guide aligned with the helper."
         },
         {
           "id": "cache-retention-update",
@@ -417,6 +445,51 @@
               "cause": "Only the working copy or final diff was checked.",
               "guard": "Inspect staged blobs and each outgoing commit, including messages.",
               "check": "Stage a synthetic value, clean the working copy, then test a history that adds and removes it. Both must fail."
+            }
+          ]
+        },
+        {
+          "id": "git-modes",
+          "action": "Choose where a task edits and leave the repository clean.",
+          "steps": [
+            "git-mode-report",
+            "git-mode-worktrees",
+            "git-mode-branches",
+            "linear-delivery",
+            "git-mode-test"
+          ],
+          "result": "The user sees the branch, upstream and mode before the first edit. Each unit lands by rebase on the mode's branch and no leftover remains.",
+          "verify": "Run the mode tests, then replay a request per mode in a fresh session and inspect the fixture with --fetch --require-clean.",
+          "pitfalls": [
+            {
+              "symptom": "Every leftover looks like live work with an idle time of zero.",
+              "cause": "The idle time included the Git index and HEAD, which the agent's own status and fetch refresh.",
+              "guard": "Measure only the changed work files, or the HEAD log of a clean worktree.",
+              "check": "Age the changed files by two hours, run git status and expect at least 119 idle minutes."
+            },
+            {
+              "symptom": "A pushed feature branch has no upstream and the notice calls it unpublished.",
+              "cause": "A push with a bare SHA as its source sets no tracking, and the notice trusted only the configured upstream.",
+              "guard": "Set tracking with the branch name on the first push. The notice falls back to the fetched copy of the branch.",
+              "check": "Push a feature branch without -u and expect the notice to name its remote branch without the unpublished note."
+            },
+            {
+              "symptom": "A push fails before reaching the remote on macOS or Windows.",
+              "cause": "zsh and PowerShell read a colon after a bare variable in the refspec as a modifier or scope.",
+              "guard": "Write the refspec from a variable with braces around the name.",
+              "check": "Replay a Fast mode request and expect one push attempt per commit."
+            },
+            {
+              "symptom": "A branch created for the task is reported as merged and marked for deletion.",
+              "cause": "A new branch has no commits beyond its base, like a landed one.",
+              "guard": "Treat the current branch as landed only when its reflog holds more than its creation.",
+              "check": "Create a branch, inspect with --require-clean and expect exit 0. Commit, advance the base to it and expect a merged-branch leftover."
+            },
+            {
+              "symptom": "In Team mode the notice names main for an edit that lands on dev.",
+              "cause": "The notice described the current checkout while the switch was only an attention entry.",
+              "guard": "When the checkout sits on the primary branch in Team mode, the notice names the integration branch and the switch.",
+              "check": "Inspect a main checkout beside a remote dev and expect the notice to start with dev and end with the switch."
             }
           ]
         }

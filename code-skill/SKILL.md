@@ -9,7 +9,7 @@ Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update
 
 Before every change on Codex, Claude Code or Gemini, apply the [host switch](references/skill-host-switch.md#change-every-host-together) and [credential rules](references/credentials.md).
 
-Before editing a Git repository, check [branch ownership](../workflow-skill/SKILL.md#git-branch-ownership) and follow [immediate commit and push](../workflow-skill/SKILL.md#immediate-commit-and-push) for each saved unit.
+Before editing a Git repository, choose the [Git working mode](../workflow-skill/SKILL.md#git-working-modes), check [branch ownership](../workflow-skill/SKILL.md#git-branch-ownership) and follow [immediate commit and push](../workflow-skill/SKILL.md#immediate-commit-and-push) for each saved unit.
 
 Before any write, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Keep source and deliverables with their owners. Put all scratch in the owning project Cache from its first write, and check exact paths and the Git index before committing.
 

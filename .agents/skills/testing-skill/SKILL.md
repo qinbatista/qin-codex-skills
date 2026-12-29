@@ -15,6 +15,8 @@ Use the [parcel CLI replay](references/module-boundaries.md) to check whether a 
 
 Replay the [Git closeout case](references/git-closeout.md) to check account scope, worktree base, branch deletion and same-named tag retention with local remotes.
 
+Replay the [Git working modes](references/git-modes.md) in a real session to check the branch notice, the mode for each request, leftover repair and a clean finish.
+
 Use Verify's [ordinary-task cleanup examples](../../../verify-skill/references/task-cleanup-examples.md) for an end-to-end trial with a fresh worker and a separate observer.
 
 To test [per-step browser cleanup](../../../workflow-skill/references/task-resource-lifecycle.md#clean-up-each-step), list the initial built-in browser tab IDs. Open a hidden control tab, then open two hidden research tabs with identical URLs. Close the research tabs by their returned handles and verify both IDs are absent while the control and pre-existing tabs remain. Close the control and verify all three test IDs are absent. Release test handles on failure too. Record a provider limitation if the built-in browser or its close/readback operation is unavailable.

@@ -484,6 +484,16 @@
       ]
     },
     {
+      "id": "git-working-modes",
+      "owner_skill": "workflow-skill",
+      "name": "Git working modes and clean finish",
+      "function": "Choose Fast, Team or Worktree mode for each task unless the project sets its own Git rules. Open with the branch notice, resolve leftovers from earlier tasks, integrate by rebase only and push every unit. Block completion while uncommitted files, unpushed commits, merged branches or finished worktrees remain.",
+      "checks": [
+        "workflow-units",
+        "workflow-validator"
+      ]
+    },
+    {
       "id": "concise-contracts",
       "owner_skill": "management-skill",
       "name": "Concise current instructions",
