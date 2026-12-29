@@ -1,5 +1,7 @@
 # Project testing and release
 
+The grouped update suite exercises the [cross-host release sequence](../../../management-skill/references/skill-pack-updates.md#verify-and-sync-a-skill-change). Only the source candidate includes the native marketplace. Both candidates load real Skill files.
+
 The [project agent checks](../../../code-skill/tests/test_project_agent.py) exercise prompt selection, invalid input and missing credentials without sending an API request.
 
 Start at the [project testing Skill](../../../.agents/skills/testing-skill/SKILL.md), [test registry](../../../.agents/skills/testing-skill/references/test-registry.json) and [audit_registry.py](../../../.agents/skills/testing-skill/scripts/audit_registry.py). They own stable test purpose, goal, level, relative path, runner and Skill ownership; results remain in the current project Cache run.

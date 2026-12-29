@@ -84,6 +84,8 @@ On Windows, inherit destination Skill root permissions before restoring private 
 
 ## Publish
 
+For Qin Codex Skill changes, [verify and sync the same release across hosts](references/skill-pack-updates.md#verify-and-sync-a-skill-change). Test all three host settings and both installation layouts locally before committing. Check each installed consumer after delivery. Keep real client evidence separate from local compatibility tests.
+
 Publish only when authorized. The `push` command validates the exact candidate and isolated installation before maintained-source writes, staging, commit or push. Use the current capability catalog and real check results. Retire obsolete tests when the user changes the behavior they cover.
 
 Select exact task files with repeated `--include-path`, including generated READMEs when templates change. Select known task commits, including recovery commits, with repeated `--include-commit` full hashes. Use the configured upstream and read back its exact remote ref. Fast-forward upstream-only changes and rebase only unpublished local commits with `--no-rebase-merges`. Preserve unselected work and index entries. Report missing upstream or unresolved integration with the local commit and recovery state.

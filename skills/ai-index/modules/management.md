@@ -1,5 +1,7 @@
 # Management
 
+For multi-host delivery, follow `host-sync` and the [cross-host change procedure](../../../management-skill/references/skill-pack-updates.md#verify-and-sync-a-skill-change). An explicit sync checks the selected release independently of the daily claim. Per-host commands keep their existing scope.
+
 For an incompatible Python or missing library follow [runtime preflight](../../../management-skill/references/runtime-preflight.md) and the `runtime-selection` feature. Check the original command with the selected executable. Keep project package constraints separate from the interpreter running Qin helpers.
 
 For [automatic updates](../../../management-skill/references/skill-pack-updates.md), follow `record_installation` in [the installer](../../../management-skill/scripts/install_skill_pack.py) for the initial baseline and `on_use` in [the updater](../../../management-skill/scripts/skill_pack_update.py) for the grouped entry. Only Skill use triggers an automatic check. Follow `daily-skill-pack-update` for date ownership. The `daily-skill-pack-test` suite covers changed files, local edits and overlapping uses. Its `test_session_commands_leave_first_use_unclaimed` case checks that legacy commands never claim a date.

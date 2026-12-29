@@ -1,5 +1,7 @@
 # Code
 
+Use the [host switch](../../../code-skill/references/skill-host-switch.md#change-every-host-together) for each edit and follow Management’s `host-sync` route for the same candidate across clients.
+
 For project-owned AI agents, use the [API and Agent template](../../../code-skill/references/project-agent.md). Transport stays reusable. Each project supplies its prompts, workflow, validation and credential provider.
 
 For production Docker requests that also require maximum optimization, route to [production Docker](../../../code-skill/references/production-docker.md) and its [C++ Dockerfile](../../../code-skill/assets/docker/Dockerfile). Check service parity and comparable memory and speed measurements for each migration.

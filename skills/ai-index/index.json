@@ -1307,6 +1307,48 @@
           "summary": "Compare packaged bytes in either layout with the published tree, skipping Cache and the generated Claude manifest."
         },
         {
+          "id": "sync-host-snapshot",
+          "file": "management-skill/scripts/skill_pack_update.py",
+          "symbol": "installed_snapshot",
+          "anchor": "def installed_snapshot(group, layout):",
+          "summary": "Check the layout and the generated Claude manifest before comparing packaged bytes."
+        },
+        {
+          "id": "sync-host-targets",
+          "file": "management-skill/scripts/skill_pack_update.py",
+          "symbol": "sync_targets",
+          "anchor": "def sync_targets(expected):",
+          "summary": "Check every local baseline and Gemini registration before writing. Group shared installations by path."
+        },
+        {
+          "id": "sync-host-release",
+          "file": "management-skill/scripts/skill_pack_update.py",
+          "symbol": "sync_release",
+          "anchor": "def sync_release(commit):",
+          "summary": "Require the selected full master commit, verify the archive, update existing groups and read every target back."
+        },
+        {
+          "id": "test-host-handoff",
+          "file": "management-skill/tests/test_skill_pack_update.py",
+          "symbol": "SkillPackUpdateTests.test_prepared_payload_runs_on_every_installed_host_before_publication",
+          "anchor": "def test_prepared_payload_runs_on_every_installed_host_before_publication(self):",
+          "summary": "Compare prepared files with source and exercise both installation layouts, all three hosts and a second sync."
+        },
+        {
+          "id": "test-host-conflict",
+          "file": "management-skill/tests/test_skill_pack_update.py",
+          "symbol": "SkillPackUpdateTests.test_sync_checks_all_groups_before_writing_and_rejects_wrong_release",
+          "anchor": "def test_sync_checks_all_groups_before_writing_and_rejects_wrong_release(self):",
+          "summary": "Reject an unexpected commit, changed remote tree, edited Skill or modified plugin manifest before changing a clean peer."
+        },
+        {
+          "id": "test-host-absence",
+          "file": "management-skill/tests/test_skill_pack_update.py",
+          "symbol": "SkillPackUpdateTests.test_sync_respects_offline_and_does_not_install_missing_hosts",
+          "anchor": "def test_sync_respects_offline_and_does_not_install_missing_hosts(self):",
+          "summary": "Verify offline rejection and preserve missing hosts."
+        },
+        {
           "id": "global-guidance-target",
           "file": "management-skill/scripts/sync_global_skills.py",
           "symbol": "global_agents_targets",
@@ -1508,6 +1550,30 @@
               "cause": "Test imports replaced the process-wide host during discovery.",
               "guard": "Scope host-specific environment overrides to their own fixtures.",
               "check": "Discover all test modules under Claude and Gemini and verify the host remains unchanged."
+            }
+          ]
+        },
+        {
+          "id": "host-sync",
+          "action": "Verify a prepared Skill change before committing and sync the published revision to existing hosts.",
+          "steps": [
+            "test-host-handoff",
+            "gate-each-host",
+            "sync-host-release",
+            "sync-host-targets",
+            "sync-host-snapshot",
+            "install-skill-pack-group",
+            "test-host-conflict",
+            "test-host-absence"
+          ],
+          "result": "Codex and registered Gemini share one copy. Claude uses matching files in its own plugin layout.",
+          "verify": "Fail an outdated mirror, prepare the exact candidate and run all host cases. Check the full published commit, inventories, registration and fresh client results separately.",
+          "pitfalls": [
+            {
+              "symptom": "Switching hosts loads older instructions on the day of a release.",
+              "cause": "The Claude group and the shared group have independent daily records.",
+              "guard": "Verify one commit and preflight every installed group before explicit synchronization.",
+              "check": "Change bytes without changing the version and synchronize twice. Verify two writes on the first run and none on the second."
             }
           ]
         }

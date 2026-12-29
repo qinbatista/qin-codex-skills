@@ -60,6 +60,6 @@ A Skill edit made on one host ships to all three, so finish it for all three:
 - Add a path, setting or tool that differs as one value in every row of `HOSTS`, then read it from there. Mirror it in the installer's rows and in the table above.
 - Run the affected tests once per host by setting `QIN_SKILL_HOST` to `codex`, `claude` and `gemini`.
 - The host guard test in Code's source tests fails when the rows differ in shape, a Skill entry drops this page or a script names a host location outside the owner.
-- The release gate runs every Skill's tests as each host before publication.
+- Follow [local verification and release synchronization](../../management-skill/references/skill-pack-updates.md#verify-and-sync-a-skill-change) before committing and after publishing. Test the same candidate on all hosts. Reopen changed Skills in fresh sessions after installation.
 
 Helpers that read Codex's own files do the same work from any host and need a Codex home to act on. They are the auth profile tools, the Codex SQLite reader and the repair of the earlier user Skills root.

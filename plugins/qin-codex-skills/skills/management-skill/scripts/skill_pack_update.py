@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import http.client
+import io
 import json
 import os
 import re
@@ -13,7 +14,7 @@ import urllib.request
 import zipfile
 from contextlib import closing
 from datetime import date
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
@@ -50,7 +51,12 @@ def inventory(group):
                 continue
             if path.is_file():
                 relative = path.relative_to(group).as_posix()
-                files[relative[len(prefix):] if plugin and relative.startswith(prefix) else relative] = git_blob(path.read_bytes())
+                if plugin and relative != "plugin.json" and not relative.startswith(prefix):
+                    raise ValueError(f"Unexpected file outside the plugin Skills: {path}")
+                key = relative[len(prefix):] if plugin and relative.startswith(prefix) else relative
+                if key in files:
+                    raise ValueError(f"Duplicate installed package file: {path}")
+                files[key] = git_blob(path.read_bytes())
             elif installer.real_directory(path):
                 folders.append(path)
             else:
@@ -113,6 +119,88 @@ def update_group(group, baseline):
     if inventory(group) != expected:
         raise ValueError("Installed files do not match the checked release")
     return "updated", fingerprint(expected)
+
+
+def installed_snapshot(group, layout):
+    """Require the consumer's actual layout, including the generated plugin entry."""
+    if not installer.require_group(group, PACK) or installer.group_layout(group) != layout:
+        raise ValueError(f"Unexpected installation layout: {group}")
+    files = inventory(group)
+    if layout == "plugin":
+        manifest = group / installer.CLAUDE_MANIFEST
+        source = PurePosixPath("plugin.json")
+        expected = installer.layout_files({source: ((group / source).read_bytes(), 0)}, layout)
+        if (manifest.is_symlink() or not manifest.is_file() or set(manifest.parent.iterdir()) != {manifest}
+                or manifest.read_bytes() != expected[installer.CLAUDE_MANIFEST][0]):
+            raise ValueError(f"Review the local plugin manifest: {manifest}")
+    return files
+
+
+def sync_targets(expected):
+    """Inspect every destination before replacing any. Shared groups get one write."""
+    targets, status = {}, {}
+    for host, row in installer.HOSTS.items():
+        group = installer.skills_root(host) / PACK
+        state = state_path(group)
+        if not installer.require_group(group, PACK) or not (group / "plugin.json").is_file():
+            status[host] = "absent"
+            continue
+        if row["registry"]:
+            registry = installer.host_home(host).joinpath(*row["registry"])
+            entries = installer.registry_entries(registry)["entries"]
+            paths = [entry.get("path") for entry in entries if isinstance(entry, dict)]
+            if not any(isinstance(path, str) and Path(path).expanduser() == group for path in paths):
+                status[host] = "not registered"
+                continue
+        if group not in targets:
+            current = installed_snapshot(group, row["layout"])
+            if current != expected:
+                if not state.is_file():
+                    raise ValueError(f"No verified baseline for {group}")
+                with closing(sqlite3.connect(state.as_uri() + "?mode=ro", uri=True)) as db:
+                    saved = db.execute("SELECT baseline FROM checks WHERE id=1").fetchone()
+                if not saved or fingerprint(current) != saved[0]:
+                    raise ValueError(f"Review local changes before syncing: {group}")
+            targets[group] = (row["layout"], current)
+        status[host] = "current" if targets[group][1] == expected else "updated"
+    return targets, status
+
+
+def sync_release(commit):
+    """Explicit handoff of one verified master release to already installed hosts."""
+    if os.environ.get("QIN_SKILLS_OFFLINE") == "1":
+        raise ValueError("Host synchronization is unavailable offline")
+    if not re.fullmatch("[0-9a-f]{40}", commit):
+        raise ValueError("Use the full verified master commit")
+    archive = installer.fetch_pack(PACK)
+    with zipfile.ZipFile(io.BytesIO(archive)) as release:
+        if release.comment != commit.encode("ascii"):
+            raise ValueError("The master archive is not the selected commit")
+    package = installer.package_files(archive, PACK)
+    expected = {path.as_posix(): git_blob(entry[0]) for path, entry in package.items()}
+    if expected != published_files():
+        raise ValueError("The archive differs from the published tree")
+    targets, status = sync_targets(expected)
+    if not targets:
+        raise ValueError("No installed groups to synchronize")
+    for group, (layout, previous) in targets.items():
+        if previous == expected:
+            continue
+
+        def check_original(destination):
+            if installed_snapshot(destination, layout) != previous:
+                raise ValueError(f"Installation changed during synchronization: {destination}")
+
+        installer.apply_pack(group.parent, PACK, installer.layout_files(package, layout),
+                             before_replace=check_original)
+        if installed_snapshot(group, layout) != expected:
+            raise ValueError(f"Host verification failed: {group}")
+        installer.record_installation(group, PACK, package)
+    observed, final = sync_targets(expected)
+    if observed.keys() != targets.keys() or any(
+            final[name] != ("current" if value == "updated" else value) for name, value in status.items()):
+        raise ValueError("Host installations changed during verification")
+    return {"commit": commit, "files": len(expected), "hosts": status}
 
 
 def state_path(group):
@@ -230,8 +318,11 @@ def on_use():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("use", "check", "status", "enable", "disable", "session"))
+    parser.add_argument("action", choices=("use", "check", "status", "enable", "disable", "session", "sync"))
+    parser.add_argument("--commit", help="Full verified master commit for explicit host synchronization")
     args = parser.parse_args()
+    if (args.action == "sync") != (args.commit is not None):
+        parser.error("Use sync and --commit together")
     # A previous installation may still invoke this command before any Skill is used.
     if args.action == "session":
         return
@@ -239,6 +330,9 @@ def main():
         parser.error("First-use checks are built in. Session hooks are retired.")
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     try:
+        if args.action == "sync":
+            print(json.dumps(sync_release(args.commit)))
+            return
         if args.action == "use":
             return on_use()
         group = owned_group() or GROUP

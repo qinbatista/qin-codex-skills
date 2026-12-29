@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import runpy
 import sys
 import zipfile
 from datetime import date
@@ -31,10 +32,11 @@ class SkillPackUpdateTests(ProjectCacheTestCase):
         self.remote = remote.start()
         self.addCleanup(remote.stop)
 
-    def archive(self):
+    def archive(self, commit=""):
         buffer = io.BytesIO()
         prefix = f"source/plugins/{updates.PACK}/"
         with zipfile.ZipFile(buffer, "w") as package:
+            package.comment = commit.encode("ascii")
             for path, contents in self.files.items():
                 package.writestr(prefix + ("" if path == "plugin.json" else "skills/") + path, contents)
         return buffer.getvalue()
@@ -257,6 +259,106 @@ class SkillPackUpdateTests(ProjectCacheTestCase):
             updates.legacy_hook_registered(home, remove=True)
         self.assertEqual(path.read_bytes(), altered)
         self.remote.assert_not_called()
+
+    def installed_hosts(self, hosts):
+        home = (self.fixture_root / "hosts").resolve()
+        home.mkdir()
+        environment = dict(HOME=str(home), USERPROFILE=str(home), CODEX_HOME="", CLAUDE_CONFIG_DIR="",
+                           GEMINI_CLI_HOME="", QIN_SKILL_HOST="", CLAUDECODE="", GEMINI_CLI="", QIN_SKILLS_OFFLINE="0")
+        isolated = mock.patch.dict(os.environ, environment)
+        isolated.start()
+        self.addCleanup(isolated.stop)
+        installer = updates.installer
+        self.assertEqual(Path.home().resolve(), home)
+        with mock.patch.object(installer, "fetch_pack", return_value=self.archive()), mock.patch("builtins.print"):
+            for host in hosts:
+                with mock.patch.object(sys, "argv", ["installer", "install", updates.PACK, "--host", host]):
+                    installer.main()
+        return {h: installer.skills_root(h) / updates.PACK for h in installer.HOSTS}
+
+    def test_prepared_payload_runs_on_every_installed_host_before_publication(self):
+        root = Path(__file__).resolve().parents[2]
+        native = root / "plugins" / updates.PACK
+        installer = updates.installer
+        groups = self.installed_hosts(installer.HOSTS)
+        self.assertEqual(groups["codex"], groups["gemini"])
+        for group in set(groups.values()):
+            (group / "Cache" / "keep").write_bytes(b"private")
+        source = {path.relative_to(root).as_posix(): path.read_bytes() for skill in updates.SKILLS
+                  for path in (root / skill).rglob("*")
+                  if path.is_file() and installer.skill_file(path.relative_to(root / skill))}
+        # Only the source candidate carries the native marketplace. Both candidates exercise the real files.
+        if (root / ".agents" / "skills" / "testing-skill").is_dir() or native.is_dir():
+            mirror = native / "skills"
+            files = {p.relative_to(mirror).as_posix(): p.read_bytes() for p in mirror.rglob("*")
+                     if p.is_file() and "__pycache__" not in p.parts and p.name != ".DS_Store"}
+            self.assertEqual(set(files), set(source))
+            for path in files:
+                self.assertEqual(updates.git_blob(files[path]), updates.git_blob(source[path]), path)
+            self.files = {**files, "plugin.json": (native / "plugin.json").read_bytes()}
+        else:
+            self.files = {**source, "plugin.json": self.files["plugin.json"]}
+        commit = "a" * 40
+        with mock.patch.object(installer, "fetch_pack", return_value=self.archive(commit)) as fetch, \
+                mock.patch.object(installer, "apply_pack", wraps=installer.apply_pack) as replace:
+            report = updates.sync_release(commit)
+            self.assertEqual(report["hosts"], {h: "updated" for h in groups})
+            self.assertEqual((fetch.call_count, replace.call_count), (1, 2))
+            self.assertEqual(updates.sync_release(commit)["hosts"], {h: "current" for h in groups})
+            self.assertEqual(replace.call_count, 2)
+        for host, group in groups.items():
+            with self.subTest(host=host):
+                self.assertEqual(updates.inventory(group), self.release())
+                self.assertEqual((group / "Cache" / "keep").read_bytes(), b"private")
+                folder = group / "skills" if host == "claude" else group
+                for name in updates.SKILLS:
+                    self.assertEqual((folder / name / "SKILL.md").read_bytes(), source[name + "/SKILL.md"])
+                describe = runpy.run_path(str(folder / "code-skill/scripts/skill_host.py"))["describe"]
+                row = describe(environ={"GEMINI_CLI": "1"} if host == "gemini" else {})
+                self.assertEqual(row["host"], host)
+                self.assertEqual(Path(row["user_skills_root"]) / updates.PACK, group)
+
+    def test_sync_checks_all_groups_before_writing_and_rejects_wrong_release(self):
+        groups = self.installed_hosts(("codex", "claude"))
+        original = self.release()
+        self.files["code-skill/SKILL.md"] = b"new bytes, same version"
+        commit = "b" * 40
+        with mock.patch.object(updates.installer, "fetch_pack", return_value=self.archive(commit)):
+            with self.assertRaisesRegex(ValueError, "selected commit"):
+                updates.sync_release("c" * 40)
+            with mock.patch.object(updates, "published_files", return_value=original):
+                with self.assertRaisesRegex(ValueError, "published tree"):
+                    updates.sync_release(commit)
+            local = groups["claude"] / "skills/code-skill/SKILL.md"
+            local.write_bytes(b"keep my edit")
+            with self.assertRaisesRegex(ValueError, "local changes"):
+                updates.sync_release(commit)
+            self.assertEqual(updates.inventory(groups["codex"]), original)
+            self.assertEqual(local.read_bytes(), b"keep my edit")
+            local.write_bytes(b"code-skill")
+            duplicate = groups["claude"] / "skills/plugin.json"
+            duplicate.write_bytes((groups["claude"] / "plugin.json").read_bytes())
+            with self.assertRaisesRegex(ValueError, "Duplicate installed package"):
+                updates.sync_release(commit)
+            duplicate.unlink()
+            manifest = groups["claude"] / updates.installer.CLAUDE_MANIFEST
+            manifest.write_bytes(b"{}")
+            with self.assertRaisesRegex(ValueError, "local plugin manifest"):
+                updates.sync_release(commit)
+            self.assertEqual(updates.inventory(groups["codex"]), original)
+
+    def test_sync_respects_offline_and_does_not_install_missing_hosts(self):
+        groups = self.installed_hosts(("codex",))
+        commit = "d" * 40
+        self.files["code-skill/SKILL.md"] = b"next"
+        with mock.patch.object(updates.installer, "fetch_pack", return_value=self.archive(commit)) as fetch:
+            with mock.patch.dict(os.environ, QIN_SKILLS_OFFLINE="1"), self.assertRaisesRegex(ValueError, "offline"):
+                updates.sync_release(commit)
+            fetch.assert_not_called()
+            self.assertEqual(updates.sync_release(commit)["hosts"],
+                             {"codex": "updated", "claude": "absent", "gemini": "not registered"})
+        self.assertFalse(groups["claude"].exists())
+        self.assertFalse(updates.installer.host_home("gemini").exists())
 
     def test_session_commands_leave_first_use_unclaimed(self):
         with mock.patch.object(updates, "GROUP", self.group), mock.patch.dict(os.environ, CODEX_HOME=str(self.fixture_root)):

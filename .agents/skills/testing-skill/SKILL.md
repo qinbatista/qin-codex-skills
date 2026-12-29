@@ -39,4 +39,6 @@ Windows PowerShell: py -3 .agents\skills\testing-skill\scripts\audit_registry.py
 
 For a change to a global Skill, run the affected registry cases once per host with `QIN_SKILL_HOST` set to `codex`, `claude` and `gemini`. The [host switch](../../../code-skill/references/skill-host-switch.md#change-every-host-together) lists what each host must keep.
 
+Before committing, prepare the marketplace and run [the grouped update tests](../../../management-skill/tests/test_skill_pack_update.py) against that candidate. A stale mirror must fail. A same-day sync must preserve both layouts, the shared registration, unrelated files and existing edits. After delivery, [check the installed consumers](../../../management-skill/references/skill-pack-updates.md#verify-and-sync-a-skill-change) and distinguish local compatibility from a live client response.
+
 Registry runner `unittest` means `python -m unittest discover -s <path parent> -p <path name>` with the host's Python 3 interpreter. Run only the affected script or smallest real case for routine level 2 verification; run the broader release gate when level 4 is required for publication. Report the actual runtime and any untested platform or provider boundary.

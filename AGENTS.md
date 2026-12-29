@@ -4,6 +4,8 @@ This repository owns eight public global Skills: Task Analyze, Workflow, Code, V
 
 ## Global Skill pack
 
+Follow [the cross-host change procedure](management-skill/references/skill-pack-updates.md#verify-and-sync-a-skill-change) for every Skill edit. Require a matching local package and passing host tests before committing. After authorized publication, synchronize existing local installations to the verified master commit and report each host's result.
+
 Code owns the [production Docker template](code-skill/references/production-docker.md) for requests that combine production delivery and maximum optimization.
 
 - Use `install_skill_pack.py install qin-codex-skills` through Python to install at `~/.agents/skills/qin-codex-skills/`. Each Skill directory is an immediate child of that path.
