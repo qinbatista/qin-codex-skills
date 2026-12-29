@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
 from hidden_process import hidden_process_options
+from credential_guard import check_outgoing
 
 
 def _git(repo, *args):
@@ -18,7 +19,7 @@ def _git(repo, *args):
 
 
 def check_linear_history(repo, base, tip):
-    """Reject a missing base or any merge after it, even below a single-parent tip."""
+    """Reject missing bases, merges or exposed credentials anywhere in the range."""
     for commit in (base, tip):
         if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
             raise ValueError("Use full commit hashes for the fetched base and candidate tip")
@@ -29,6 +30,7 @@ def check_linear_history(repo, base, tip):
     merge = _git(repo, "rev-list", "-1", "--min-parents=2", f"{base}..{tip}")
     if merge:
         raise RuntimeError(f"Merge commit {merge} in {base}..{tip}. Reconcile the range before delivery.")
+    check_outgoing(repo, base, tip)
 
 
 def verify_remote_tip(repo, remote, reference, tip):

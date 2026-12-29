@@ -5,7 +5,9 @@ description: "Use for any Git repository edit, immediate scoped commits and push
 
 # Workflow
 
-Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure. On Claude Code or Gemini, apply the [host switch](../code-skill/references/skill-host-switch.md).
+Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
+
+Before every change on Codex, Claude Code or Gemini, apply the [host switch](../code-skill/references/skill-host-switch.md#change-every-host-together) and [credential rules](../code-skill/references/credentials.md).
 
 Before editing any Git repository, check [branch ownership](#git-branch-ownership). An edit request includes [immediate commit and push](#immediate-commit-and-push) even when the user never mentions Git. Use [linear updates](#linear-local-updates) for integration, including merge requests.
 
@@ -111,6 +113,8 @@ Recover stopped merges, rebases and stash restores in this task. Inspect status,
 For rejected pushes, transport failures or failed readbacks, query the remote to see if delivery landed. Fetch and reconcile new upstream work, rerun affected checks and retry while authorized. Escalate only unresolved material ambiguity, access or authorization dependencies. Preserve both inputs and the exact recovery state and continue independent work.
 
 ## Immediate commit and push
+
+Credential protection takes priority over immediate delivery. Before staging, check selected files with `credential_guard.py --files PATH ...`. Run `task_cache_cleanup.py audit-staged --project-root ROOT` against the actual index before every commit. The [outgoing history check](scripts/check_linear_history.py) scans every outgoing commit and message before push. Check the proposed message before committing. Stop on any finding or failed inspection. Never bypass the check with `--allow-path` or another client.
 
 Standing authorization covers immediate Git delivery of every in-scope local change, including code, tests, assets, configuration, documentation and Skills. This satisfies a project's requirement for a delivery request. Respect explicit holds and no-commit instructions. For local-only or no-push work, stop at the scoped local commit. A review, read-only inspection or pull alone does not authorize a commit or push.
 

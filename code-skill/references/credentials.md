@@ -1,0 +1,19 @@
+# Credentials on every platform
+
+Apply this rule before writing or reviewing code, configuration, tests, examples, scripts, generated files or delivery artifacts on any host, language, OS or target. It also covers one-off experiments. Treat every service or application key as a credential, including public, publishable, test, license, signing and encryption keys, tokens, passwords, cookies, webhook secrets, connection strings and private certificates. Ordinary dictionary keys, keyboard keys and non-credential identifiers are unaffected.
+
+## Configure at runtime
+
+- Put actual values only in the owning project's private local `.env`, outside client, asset, sync, build and public roots. Use owner-only access. Never execute the file as a script. Never share one plaintext file across projects. In CI or production use protected runtime injection of the same variables. If a file is needed, materialize a private temporary `.env` at runtime and remove it on exit. Never bake it into the build or image.
+- Before writing values, ignore `.env`, `.env.*`, `*.env` and `*.env.*` in Git, container contexts, packaging and exports. Verify with `git check-ignore -v -- .env` and `git ls-files -- .env '.env.*'`. Ignore rules cannot untrack an indexed file. A project may allow `!.env.example` last, with only empty `NAME=` lines. Verify every exception independently. Never copy an actual file to make it.
+- Use the project's trusted dotenv loader or runtime environment interface at the configuration boundary. Read by variable name, validate missing and blank inputs, and stop the dependent operation before I/O with only the missing name. Never supply a literal fallback, encoded or split value, command argument or embedded key, including in examples, fixtures and prompts. Test with ephemeral synthetic values injected at runtime.
+- Keep keys on the trusted server. Route browser, mobile, desktop, Unity and other distributed clients through an authenticated backend. Build-time environment substitutions, client config, bundles and source maps expose their contents. Never send key material to the client.
+- Never print or copy values into logs, errors, chat, screenshots, project memory, diffs, URLs, Git metadata or releases. Request missing configuration by name through a private channel. Never ask for a key in chat.
+
+## Block delivery
+
+Before staging, run `python -B code-skill/scripts/credential_guard.py --files PATH ...` from the pack or use its absolute path. Supply only the changed files intended for delivery, including generated outputs. Review the data flow and artifacts even outside Git. Check any encoded, binary or packaged content through its owner. Run the project's secret scanner when available.
+
+Check the proposed commit message for values too. Before **every commit** run Workflow's `task_cache_cleanup.py audit-staged --project-root ROOT` on the actual index. Before **every push** run `check_linear_history.py --repo ROOT --base BASE_SHA --tip TIP_SHA` for the full outgoing range. These checks inspect Git objects independently of the working copy. For a different team history policy use `credential_guard.py --repo ROOT --range BASE_SHA TIP_SHA` directly. Apply the same checks to automated and GUI delivery. Repeat after any change. No media exception, force-add or immediate delivery rule waives a credential block.
+
+A match or incomplete inspection stops the affected delivery. Report only safe paths, locations and categories. Remove the value and rerun all checks. Keep unrelated work intact. If a key reached history, a shared location or output, treat it as exposed, notify the owner privately and arrange revocation and rotation. A later deletion leaves prior commits exposed. Never rewrite shared history or revoke access without authorization. Pattern checks cannot prove the absence of arbitrary secrets.

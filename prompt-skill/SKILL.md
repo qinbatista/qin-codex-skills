@@ -5,9 +5,11 @@ description: "Create, review and test reusable prompts and durable AI instructio
 
 # Prompt Skill
 
-Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure. On Claude Code or Gemini, apply the [host switch](../code-skill/references/skill-host-switch.md).
+Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
 
-Keep prompts with their owners and support in project Cache from its first write under the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md).
+Before every change on Codex, Claude Code or Gemini, apply the [host switch](../code-skill/references/skill-host-switch.md#change-every-host-together) and [credential rules](../code-skill/references/credentials.md).
+
+Keep prompts with their owners. Keep support files in [project Cache](../workflow-skill/references/project-cache-artifact-policy.md) from their first write.
 
 ## Scope
 
@@ -45,7 +47,7 @@ Follow [Management's authoring rules](../management-skill/SKILL.md#authoring-rul
 | Prompt in executable code | [Code Skill](../code-skill/SKILL.md) and [string integration](../code-skill/references/prompt-generation.md) for syntax, interpolation, and consumers |
 | Functional code shipped in Skills | [Skill platform compatibility](../code-skill/references/skill-platform-compatibility.md) |
 
-Match image checks to the intended use. A checkerboard is not alpha. Verify actual alpha and file structure when required, alongside any visual fidelity checks. Apply format-specific restrictions only when the receiving asset requires them.
+Match image checks to the intended use. A checkerboard is not alpha. Verify required alpha, file structure and visual fidelity. Apply format-specific restrictions only when the receiving asset requires them.
 
 For actual image jobs, verify prompt acceptance on its own. Apply [image generation and closure](../workflow-skill/references/image-generation.md) for native delivery, owner synchronization, account deletion/readback and owned-tab closure.
 

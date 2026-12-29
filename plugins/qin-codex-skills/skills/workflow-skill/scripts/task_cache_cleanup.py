@@ -33,6 +33,7 @@ import task_artifact_paths as artifacts
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
 from hidden_process import hidden_process_options
+import credential_guard
 import skill_host
 
 REGISTRY = "temp-task-cache-registry"
@@ -1988,7 +1989,7 @@ DEFAULT_STAGED_MAX_BYTES = 5 * 1024 * 1024
 
 
 def audit_staged_files(project_root, *, max_bytes=DEFAULT_STAGED_MAX_BYTES, allow_paths=(), budget_seconds=30):
-    """Block review videos, disposable capture folders, Cache paths, and oversized archives before git commit."""
+    """Check staged credentials and block disposable outputs before committing."""
     if not 0 < budget_seconds <= 300:
         raise ValueError("staged audit budget must be between 0 and 300 seconds")
     if max_bytes <= 0:
@@ -1999,7 +2000,7 @@ def audit_staged_files(project_root, *, max_bytes=DEFAULT_STAGED_MAX_BYTES, allo
     if not git:
         raise ValueError("Git executable unavailable")
     allowed = {str(item).replace("\\", "/").lstrip("./").lower() for item in allow_paths}
-    diff = _run_command([git, "-C", str(project), "diff", "--cached", "--name-status", "-z"], timeout=_remaining(deadline))
+    diff = _run_command([git, "--no-replace-objects", "-C", str(project), "diff", "--cached", "--name-status", "-z"], timeout=_remaining(deadline))
     if diff.returncode != 0:
         raise ValueError("unable to read staged Git index: " + diff.stderr.strip()[:200])
     tokens = [tok for tok in diff.stdout.split("\0") if tok]
@@ -2021,7 +2022,8 @@ def audit_staged_files(project_root, *, max_bytes=DEFAULT_STAGED_MAX_BYTES, allo
         if status.startswith("D"):
             continue
         staged.append(rel_path)
-    violations = []
+    # Credential checks must run even for explicitly authorized large assets.
+    violations = credential_guard.git_issues(project, deadline=deadline)
     for rel_path in staged:
         normalized = rel_path.replace("\\", "/").lstrip("./")
         lowered = normalized.lower()

@@ -5,13 +5,17 @@ description: "Maintain Skills, project AI indexes and root guidance. Diagnose Sk
 
 # Skill Management
 
-Grouped installs run `python3 -IB "scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure. On Claude Code or Gemini, apply the [host switch](../code-skill/references/skill-host-switch.md).
+Grouped installs run `python3 -IB "scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
+
+Before every change on Codex, Claude Code or Gemini, apply the [host switch](../code-skill/references/skill-host-switch.md#change-every-host-together) and [credential rules](../code-skill/references/credentials.md).
 
 Before writing, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Keep scratch in the owning Cache from its first write, and source, installations and recovery backups with their owners. Check exact paths and the Git index before committing.
 
 Identify the entry the consumer loads, its editable source and the requested delivery boundary. Resolve the vault through Project Memory and recall only relevant project records.
 
 ## Maintain
+
+Treat every shared Skill change as a change for all three hosts. Review Codex, Claude Code and Gemini at design and delivery, even for a single-host request. Run the affected checks once for each `QIN_SKILL_HOST` value. Preserve common behavior and keep host differences in the shared table.
 
 Apply [runtime preflight and recovery](references/runtime-preflight.md) before starting a version-sensitive helper. Use the latest compatible stable runtime, verify required imports and repair authorized missing tools in their actual environment. Check the original operation after recovery.
 
@@ -75,6 +79,7 @@ Use Workflow's `task_artifact_scope` for installer, candidate and regression run
 
 Skills load on demand. Change always-loaded global guidance only on explicit request through `install-global-agents`, which keeps a persistent backup and restore command. It writes the running host's file: `AGENTS.md` on Codex, `CLAUDE.md` on Claude Code or `GEMINI.md` on Gemini. Put `--host NAME` before the command to select another host.
 
+- For requested default activation, follow [cross-project routing](../task-analyze-skill/references/global-skill-routing.md#require-routing-across-projects). Use `--routing-only` on each requested host and verify the installed guide, preserving existing instructions.
 - For the mandatory AI-index startup entry, use `install-global-agents --source-dir ROOT --startup-only` to replace only the marked startup block. Verify in a fresh Codex session because existing sessions may retain prior instructions.
 - For Ending/closeout repair, use `install-global-agents --source-dir ROOT --closeout-only` to replace the marked block or one recognized legacy Ending paragraph. Preserve unrelated guidance and memory routing. Stop on ambiguous markers or conflicting copies. Follow Project Memory's inline closure and keep chat lifecycle user-managed.
 

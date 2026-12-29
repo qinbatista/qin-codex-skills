@@ -1,6 +1,6 @@
 # Project API and AI Agent template
 
-For a project-owned API agent, start with both folders in `assets/project-agent/`. Place them side by side in the project's host package. Reuse an existing compatible client or key manager in place. Preserve its public callers, billing permissions, quotas and metering. Keep credentials, live prompts, submitted evidence and operational state out of the global Skill.
+For a project-owned API agent, start with both folders in `assets/project-agent/`. Place them side by side in the project's host package. Use the [credential rules](credentials.md) for the server-side callback. Load the private `.env` through the trusted runtime configuration loader before calling the API. For example, supply `credential=lambda: os.environ["OPENAI_API_KEY"]` and reject missing or blank input before opening a connection. Reuse a compatible client without a literal fallback. Preserve its public callers, billing permissions, quotas and metering. Keep credentials, live prompts, submitted evidence and operational state out of the global Skill.
 
 | Owner | Adaptation |
 | --- | --- |

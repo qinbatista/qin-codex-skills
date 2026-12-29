@@ -5,7 +5,9 @@ description: "Verify a change, investigate a reported defect or check a delivere
 
 # Verify
 
-Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure. On Claude Code or Gemini, apply the [host switch](../code-skill/references/skill-host-switch.md).
+Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
+
+Before every change on Codex, Claude Code or Gemini, apply the [host switch](../code-skill/references/skill-host-switch.md#change-every-host-together) and [credential rules](../code-skill/references/credentials.md).
 
 Before verification writes, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Put scratch and tool caches in the isolated run from the first write. Keep maintained tests with their source owner and check exact paths and the Git index before committing. Run disposable test commands in Workflow's [registered CLI working directory](../workflow-skill/references/project-cache-artifact-policy.md#disposable-cli-working-directory). Check that the run and its registration disappear on exit, including after a failed test.
 
@@ -25,6 +27,8 @@ Select the smallest level that supports the claim.
 Audit tests by purpose before adding coverage or widening a run. Update or combine useful cases and remove obsolete exact duplicates after updating references. Keep distinct compatibility and release coverage.
 
 ## Choose evidence
+
+For credentials, verify that a missing or blank variable stops the operation without exposing values. Use ephemeral synthetic inputs for the successful path. Check ignore and tracking state, index, outgoing commits, logs and built artifacts. For shared Skill changes, require affected tests under `QIN_SKILL_HOST` set to `codex`, `claude` and `gemini`. Separate simulated host selection from actual installation and live sessions.
 
 For large logs, use [Workflow's bounded reading](../workflow-skill/references/text-and-log-reading.md). Start at the latest page and trace observed identifiers to their cause.
 

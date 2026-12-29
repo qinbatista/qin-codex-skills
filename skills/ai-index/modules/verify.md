@@ -1,5 +1,7 @@
 # Verify
 
+For credentials and host routing use [Choose evidence](../../../verify-skill/SKILL.md#choose-evidence). Check runtime failure, actual Git objects, client outputs and host-specific installations separately.
+
 The [Ending migration guide](../../../verify-skill/references/ending-lifecycle.md) routes old verification plans to active-task checks and inline closeout. Project Memory's `ending-manual-policy` target owns the boundary for explicit conversation operations.
 
 Select the smallest observation that distinguishes a fix from the original behavior. Keep source, installed and remote readbacks separate. Start at [SKILL.md](../../../verify-skill/SKILL.md). [task_verification.py](../../../verify-skill/scripts/task_verification.py) selects evidence for the active task. Report helpers such as [generate_test_pdf_report.py](../../../verify-skill/scripts/generate_test_pdf_report.py) belong here only when the requested output needs them.

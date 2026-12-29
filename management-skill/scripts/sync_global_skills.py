@@ -23,6 +23,7 @@ from check_linear_history import check_linear_history
 from task_artifact_paths import RUN_NAME_RE, resolve_task_artifact_root, task_artifact_scope, validate_task_directory, verify_cache_git
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
 import skill_host
+import credential_guard
 
 
 # Kept self-contained because this installer also runs before skills are downloaded.
@@ -157,6 +158,9 @@ GLOBAL_AGENTS_DIRECTIVE = "This template is written only by the explicit `instal
 LEGACY_GLOBAL_AGENTS_DIRECTIVE = "Merge this section into `~/.codex/AGENTS.md` and `~/AGENTS.md`.\n\n"
 GLOBAL_AGENTS_BACKUP_DIRECTORY = "global-agents-backups"
 GLOBAL_AGENTS_BACKUP_MANIFEST = "manifest.json"
+ROUTING_START = "<!-- qin-codex-skills routing -->"
+ROUTING_END = "<!-- /qin-codex-skills routing -->"
+ROUTING_GUIDE = "task-analyze-skill/references/global-skill-routing.md"
 AI_INDEX_STARTUP_START = "<!-- qin-ai-index-startup -->"
 AI_INDEX_STARTUP_END = "<!-- /qin-ai-index-startup -->"
 INLINE_CLOSEOUT_START = "<!-- qin-inline-closeout -->"
@@ -803,14 +807,34 @@ def ai_index_startup_rule(source_dir):
     return text[start:end + len(AI_INDEX_STARTUP_END)]
 
 
-def merge_ai_index_startup(existing, rule):
-    counts = existing.count(AI_INDEX_STARTUP_START), existing.count(AI_INDEX_STARTUP_END)
+def merge_guidance_block(existing, rule, opening, closing):
+    counts = existing.count(opening), existing.count(closing)
     if counts == (0, 0):
         return rule + "\n\n" + existing
-    if counts != (1, 1) or existing.index(AI_INDEX_STARTUP_END) < existing.index(AI_INDEX_STARTUP_START):
-        raise RuntimeError("Existing global AGENTS has ambiguous AI-index startup markers; preserve it and resolve the block first")
-    start, end = existing.index(AI_INDEX_STARTUP_START), existing.index(AI_INDEX_STARTUP_END) + len(AI_INDEX_STARTUP_END)
+    if counts != (1, 1) or existing.index(closing) < existing.index(opening):
+        raise RuntimeError("Existing global guidance has ambiguous markers. Preserve it and resolve the block first.")
+    start, end = existing.index(opening), existing.index(closing) + len(closing)
     return existing[:start] + rule + existing[end:]
+
+
+def routing_rule(template):
+    """Bind the shared instruction to the selected host's grouped layout."""
+    if global_override_shadows():
+        raise RuntimeError("A global override shadows the selected host's guidance")
+    if template.count(ROUTING_START) != 1 or template.count(ROUTING_END) != 1:
+        raise RuntimeError("Expected one routing block in the global template")
+    block = template[template.index(ROUTING_START):template.index(ROUTING_END) + len(ROUTING_END)]
+    if block.count(ROUTING_GUIDE) != 1:
+        raise RuntimeError("Expected one Skill route in the routing block")
+    group = skill_host.user_skills_root() / "qin-codex-skills"
+    if host_row()["pack_layout"] == "plugin":
+        group = group / "skills"
+    guide = group / ROUTING_GUIDE
+    if not guide.is_file():
+        raise RuntimeError(f"Install the grouped routing guide before activation: {guide}")
+    if guide.is_relative_to(Path.home()):
+        guide = Path("~") / guide.relative_to(Path.home())
+    return block.replace(ROUTING_GUIDE, guide.as_posix())
 
 
 def global_override_shadows():
@@ -941,19 +965,24 @@ def _write_global_agents_target(target, rendered):
             os.unlink(temporary_name)
 
 
-def install_global_agents(source_dir, skills_dir, *, startup_only=False, closeout_only=False):
+def install_global_agents(source_dir, skills_dir, *, startup_only=False, closeout_only=False, routing_only=False):
     source_dir = Path(source_dir).expanduser().resolve()
     skills_dir = lexical_absolute_path(skills_dir)
     expected_text = canonical_global_agents_text(source_dir)
     target = global_agents_targets(skills_dir)[0]
     with installation_lock(target):
-        if startup_only and closeout_only:
+        if sum((startup_only, closeout_only, routing_only)) > 1:
             raise RuntimeError("Select only one partial global AGENTS installation mode")
-        if startup_only or closeout_only:
+        if startup_only or closeout_only or routing_only:
             if os.path.lexists(target) and (target.is_symlink() or not target.is_file()):
                 raise RuntimeError("Partial installation requires a regular global AGENTS file or an absent target")
             existing = target.read_text(encoding="utf-8") if target.exists() else ""
-            expected_text = merge_inline_closeout(existing, inline_closeout_rule(source_dir)) if closeout_only else merge_ai_index_startup(existing, ai_index_startup_rule(source_dir))
+            if routing_only:
+                expected_text = merge_guidance_block(existing, routing_rule(expected_text), ROUTING_START, ROUTING_END)
+            elif closeout_only:
+                expected_text = merge_inline_closeout(existing, inline_closeout_rule(source_dir))
+            else:
+                expected_text = merge_guidance_block(existing, ai_index_startup_rule(source_dir), AI_INDEX_STARTUP_START, AI_INDEX_STARTUP_END)
         if global_agents_target_matches(target, expected_text):
             return {"changed": False, "backup_id": None, "target": target}
         backup_dir, manifest = create_global_agents_backup(skills_dir, target)
@@ -1895,6 +1924,9 @@ def validated_publication_candidate(source_dir, selected_paths, prepare_readmes=
         # Preserve the ordinary whitespace checks while accepting native CRLF in copied fixture files.
         whitespace = ["-c", "core.whitespace=trailing-space,space-before-tab,cr-at-eol"] if sys.platform == "win32" else []
         run_command(["git", *whitespace, "diff", "--cached", "--check"], cwd=candidate)
+        issues = credential_guard.git_issues(candidate)
+        if issues:
+            raise RuntimeError("Credential check blocked publication: " + json.dumps(issues))
         candidate_tree = run_command(["git", "write-tree"], cwd=candidate).stdout.strip()
         isolated_skills = sandbox / "installed-skills"
         deploy(candidate, isolated_skills)
@@ -1931,6 +1963,8 @@ def commit_publication_paths(source_dir, selected_paths, validated_tree, message
 
 
 def push(repository, source_dir, message, dry_run, skills_dir=None, include_paths=None, include_commits=None):
+    if credential_guard.credential_issue(message):
+        raise RuntimeError("Credential check blocked the publication message")
     source_dir = source_repository_root(source_dir)
     upstream = publication_upstream(source_dir)
     operation = active_git_operation(source_dir)
@@ -2037,6 +2071,7 @@ def main():
     install_agents_parser = subparsers.add_parser("install-global-agents")
     install_agents_parser.add_argument("--source-dir", type=Path, required=True)
     partial_agents_mode = install_agents_parser.add_mutually_exclusive_group()
+    partial_agents_mode.add_argument("--routing-only", action="store_true", help="Activate the installed pack's default routing while preserving unrelated global guidance")
     partial_agents_mode.add_argument("--startup-only", action="store_true", help="Recoverably update only the AI-index startup block while preserving other global guidance")
     partial_agents_mode.add_argument("--closeout-only", action="store_true", help="Recoverably replace only managed closeout guidance or the recognized legacy Ending paragraph")
     install_agents_parser.add_argument("--skills-dir", type=Path, dest="install_agents_skills_dir", default=argparse.SUPPRESS)
@@ -2085,6 +2120,8 @@ def main():
         announce_memory_vault(getattr(args, "deploy_skills_dir", args.skills_dir))
     elif args.command == "install-global-agents":
         partial_mode = {"closeout_only": True} if args.closeout_only else {"startup_only": args.startup_only}
+        if args.routing_only:
+            partial_mode = {"routing_only": True}
         installation = install_global_agents(args.source_dir, getattr(args, "install_agents_skills_dir", args.skills_dir), **partial_mode)
         if installation["changed"]:
             print(f"Installed the global AGENTS template at {installation['target']} with persistent backup {installation['backup_id']}.")

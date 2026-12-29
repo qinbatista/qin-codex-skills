@@ -1340,6 +1340,36 @@ with publisher.temporary_workspace("check-") as directory:
                     self.assertEqual(sync_global_skills.global_agents_targets(Path("unrelated-skills")), [guidance.absolute()])
                     self.assertEqual(Path(sync_global_skills.OFFICIAL_USER_SKILLS_DIRECTORY), skills)
 
+    def test_routing_only_preserves_personal_rules_and_resolves_each_installed_guide(self):
+        sync = sync_global_skills
+        personal = "# Personal rules\nKeep me.\n"
+        self.addCleanup(setattr, sync, "OFFICIAL_USER_SKILLS_DIRECTORY", sync.OFFICIAL_USER_SKILLS_DIRECTORY)
+        with mock.patch.object(Path, "home", return_value=self.fixture_root), mock.patch.dict(os.environ, {"CODEX_HOME": "", "CLAUDE_CONFIG_DIR": "", "GEMINI_CLI_HOME": ""}):
+            for host in sync.skill_host.host_names():
+                with self.subTest(host=host):
+                    sync.select_host(host)
+                    target = sync.global_agents_targets(None)[0]
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text(personal, encoding="utf-8")
+                    root = sync.skill_host.user_skills_root()
+                    group = root / "qin-codex-skills"
+                    guide = (group / "skills" if host == "claude" else group) / sync.ROUTING_GUIDE
+                    guide.parent.mkdir(parents=True, exist_ok=True)
+                    guide.write_text("route", encoding="utf-8")
+                    first = sync.install_global_agents(SKILLS_DIR, root, routing_only=True)
+                    text = target.read_text(encoding="utf-8")
+                    self.assertIn(guide.relative_to(self.fixture_root).as_posix(), text)
+                    self.assertIn("Codex, Claude Code and Gemini", text)
+                    self.assertIn(".env", text)
+                    self.assertTrue(text.endswith(personal))
+                    self.assertEqual(text.count(sync.ROUTING_START), 1)
+                    self.assertFalse(sync.install_global_agents(SKILLS_DIR, root, routing_only=True)["changed"])
+                    sync.restore_global_agents_backup(root, first["backup_id"])
+                    self.assertEqual(target.read_text(encoding="utf-8"), personal)
+                    target.write_text(personal + sync.ROUTING_START, encoding="utf-8")
+                    with self.assertRaisesRegex(RuntimeError, "ambiguous"):
+                        sync.install_global_agents(SKILLS_DIR, root, routing_only=True)
+
     def test_startup_only_install_preserves_other_guidance_and_is_idempotent(self):
         target = self.codex_root / "AGENTS.md"
         target.parent.mkdir(parents=True)
@@ -1535,7 +1565,7 @@ with publisher.temporary_workspace("check-") as directory:
             self.assertEqual([path.name for path in sync_global_skills.skill_directories(installed)], sync_global_skills.PRIMARY_SKILL_ORDER)
             self.assertFalse((installed / "ai-index").exists())
             self.assertFalse((installed / ".agents").exists())
-        (source_dir / module_path).write_text('"api_key": "' + "x" * 24 + '"\n', encoding="utf-8")
+        (source_dir / module_path).write_text(json.dumps({"api_key": os.urandom(12).hex()}), encoding="utf-8")
         with self.assertRaisesRegex(RuntimeError, "ai-index/modules/publisher.md: secret-like content"):
             with sync_global_skills.validated_publication_candidate(source_dir, selected):
                 self.fail("Private project index content must not enter a publication candidate")
@@ -1868,6 +1898,20 @@ with publisher.temporary_workspace("check-") as directory:
         self.assertEqual([(source_dir / name).read_bytes() for name in ("README.md", "README.zh.md")], before_readmes)
         self.assertEqual(sync_global_skills.staged_source_paths(source_dir), [])
         self.assertEqual(sync_global_skills.repository_head(source_dir), original_head)
+
+    def test_publication_credential_guard_checks_short_literals_and_messages(self):
+        source, remote = self.publication_repository()
+        head = sync_global_skills.repository_head(source)
+        name = "verify-skill/SKILL.md"
+        synthetic = os.urandom(4).hex()
+        (source / name).write_text(f"clientSecret = {json.dumps(synthetic)}", encoding="utf-8")
+        for message in ("Fixture", "Bearer " + synthetic):
+            with mock.patch("builtins.print"), self.assertRaisesRegex(RuntimeError, "Credential check blocked") as error:
+                sync_global_skills.push("fixture/repository", source, message, False, include_paths=[name])
+            self.assertNotIn(synthetic, str(error.exception))
+        self.release_gate.assert_not_called()
+        self.assertEqual(head, sync_global_skills.repository_head(source))
+        self.assertEqual(sync_global_skills.staged_source_paths(source), [])
 
     def test_push_gate_failure_precedes_readme_index_commit_and_remote_mutation(self):
         source_dir, remote_dir = self.publication_repository()

@@ -437,6 +437,17 @@
       ]
     },
     {
+      "id": "credential-protection",
+      "owner_skill": "code-skill",
+      "name": "Private runtime credentials and Git checks",
+      "function": "Require private .env configuration across platforms and check selected files, staged blobs, publication candidates and every outgoing commit without echoing values.",
+      "checks": [
+        "code-units",
+        "workflow-units",
+        "management-units"
+      ]
+    },
+    {
       "id": "host-parity",
       "owner_skill": "code-skill",
       "name": "Same behavior on Codex, Claude Code and Gemini",

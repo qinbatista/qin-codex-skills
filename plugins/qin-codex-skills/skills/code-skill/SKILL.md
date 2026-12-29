@@ -1,17 +1,23 @@
 ---
 name: code-skill
-description: "Implement, debug, refactor or review code. Trace a failing input to its owner, preserve public contracts and check behavior in the target runtime. Includes Python guidance and production Docker optimization with C++. Skip exact lookups and unchanged commands."
+description: "Implement, debug, refactor or review code. Trace a failing input to its owner, preserve public contracts and check behavior in the target runtime. Enforce .env-only credential storage on every platform. Includes Python guidance and production Docker optimization with C++. Skip exact lookups and unchanged commands."
 ---
 
 # Code Skill
 
 Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update.py" use` here first unless offline, read-only or updates are disabled. Reopen on `updated`. Continue locally on failure.
 
+Before every change on Codex, Claude Code or Gemini, apply the [host switch](references/skill-host-switch.md#change-every-host-together) and [credential rules](references/credentials.md).
+
 Before editing a Git repository, check [branch ownership](../workflow-skill/SKILL.md#git-branch-ownership) and follow [immediate commit and push](../workflow-skill/SKILL.md#immediate-commit-and-push) for each saved unit.
 
 Before any write, apply the [project Cache artifact policy](../workflow-skill/references/project-cache-artifact-policy.md). Keep source and deliverables with their owners. Put all scratch in the owning project Cache from its first write, and check exact paths and the Git index before committing.
 
-Launch disposable commands from Workflow's [registered CLI working directory](../workflow-skill/references/project-cache-artifact-policy.md#disposable-cli-working-directory). Give child processes explicit output paths and temporary environments. Tests, logs, caches and staging go directly to the execution's `temp-*` run, even for producers in `remote-*`. Synchronize only accepted, current data that the verified final owner consumes.
+Launch disposable commands in Workflow's [registered CLI working directory](../workflow-skill/references/project-cache-artifact-policy.md#disposable-cli-working-directory). Bind child environments, logs and staging to the new `temp-*` run. Sync only verified final data.
+
+## Credentials
+
+Keep all keys and secrets in a private, ignored `.env`. Read named variables at runtime. Never hardcode, log, stage, commit, push or ship values, even in tests or generated clients. Fail closed on missing values. Run the [credential guard](scripts/credential_guard.py) and verify the actual delivery paths.
 
 ## Scope
 
@@ -21,10 +27,10 @@ Name the caller, observable result and implementation steps before detailed exec
 
 ## Workflow
 
-For every task, start independent work in parallel by default. Use the highest useful concurrency within available CPU, memory, storage, network and provider limits. As soon as one item is ready, start its dependent steps while other items continue. Serialize only actual dependencies, conflicting writes and required approvals. Apply [parallelization](references/parallelization.md) to both task execution and the code you change.
+For every task, start independent work in parallel by default. Use the [highest useful concurrency](references/parallelization.md) in tasks and code. Start ready dependents promptly. Serialize prerequisites, conflicting writes and required approvals.
 
-1. Run the [project AI-index startup gate](../management-skill/references/project-ai-index.md) before reading the current project. Reference projects skip the gate and maintenance. Honor applicable root and nested guidance. Follow [code navigation](../management-skill/references/project-ai-index.md#code-navigation) from module to file to exact method or anchor. Recall [project memory](../project-memory-skill/SKILL.md) with the same project/module/file/symbol selectors. Missing memory is a normal skip. Read the implementation and necessary caller, callee, state and test contracts. For a defect, trace one failing input from the caller to the first incorrect state or output. Expand the search only when that trace crosses an ownership boundary. Fresh source and current user instructions take precedence.
-2. Read [code-writing philosophy](references/code-writing-philosophy.md). Use [placement by responsibility](references/code-writing-philosophy.md#place-code-by-responsibility) to choose the feature folder, module, model, script and function owner. Justify new methods and preserve unrelated work. Read only the applicable references below. Update affected [AI-index feature routes](../management-skill/references/project-ai-index.md#maintain-feature-routes) with each move, rename, deletion or behavior change. Record stable entry points, outcomes, safeguards and regression checks. Keep dated evidence in project memory.
+1. Run the [project AI-index startup gate](../management-skill/references/project-ai-index.md) for the current project only. Honor scoped guidance. Follow [code navigation](../management-skill/references/project-ai-index.md#code-navigation) to the exact method and needed dependencies. Recall [project memory](../project-memory-skill/SKILL.md) with matching project/module/file/symbol selectors. Missing memory is a normal skip. Check callers, state and tests. Trace defects to the first wrong result. Fresh source and current user instructions take precedence.
+2. Follow [code-writing philosophy](references/code-writing-philosophy.md) and [placement by responsibility](references/code-writing-philosophy.md#place-code-by-responsibility). Justify new methods and preserve unrelated work. Update affected [AI-index feature routes](../management-skill/references/project-ai-index.md#maintain-feature-routes) with the change. Keep dated evidence in project memory.
 3. Before adding a maintained Python test or starting extended testing, follow [Verify's testing Skill and test levels](../verify-skill/SKILL.md#project-testing-skill-and-test-levels). Verify changed code in this active task with a real readback or behavior check at the smallest relevant boundary. Resolve in-scope failures before claiming a fix.
 4. Report changed behavior, evidence and remaining limitations. Ending's memory branch consolidates durable architecture, module and method contracts in the project store. It does not verify or repair code. The parallel [Workflow resource audit](../workflow-skill/references/ending-resource-audit.md) releases completed scratch and preserves active and user review/reuse resources.
 
@@ -47,7 +53,7 @@ For other languages, use the [installed Skill routing guide](../task-analyze-ski
 
 ## Verification
 
-For a review, report the failing path and impact without editing. For an authorized fix, preserve the failing input in a regression test when feasible. For a [split fix](../workflow-skill/references/work-handoffs.md#define-one-assignment), name the shared contract and verify the affected callers after integration. For example, a parser fix that preserves zero should still handle a missing value as specified.
+For a review, report the failing path and impact without editing. Preserve a regression case for fixes. For a [split fix](../workflow-skill/references/work-handoffs.md#define-one-assignment), verify affected callers against the shared contract after integration.
 
 Use focused tests, direct-reference checks or a small real fixture. Use syntax checks and mocks for diagnosis and require runtime evidence for runtime claims. Inspect rendered UI at relevant desktop and narrow widths. For Python style, use `scripts/code_rule_guard.py --diff-from HEAD <changed-files>` on added lines alongside behavior checks.
 

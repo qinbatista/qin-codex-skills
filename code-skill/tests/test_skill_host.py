@@ -122,7 +122,14 @@ class SkillHostTests(unittest.TestCase):
     def test_every_skill_entry_and_the_host_table_name_each_host(self):
         self.assertEqual(len(SKILLS), 8)
         for skill in SKILLS:
-            self.assertIn("skill-host-switch.md", (ROOT / skill / "SKILL.md").read_text(encoding="utf-8"), skill)
+            entry = (ROOT / skill / "SKILL.md").read_text(encoding="utf-8")
+            rule = next((line for line in entry.splitlines() if line.startswith("Before every change on ")), "")
+            self.assertIn("Codex, Claude Code or Gemini", rule, skill)
+            self.assertIn("skill-host-switch.md#change-every-host-together", rule, skill)
+            self.assertIn("references/credentials.md", rule, skill)
+        routing = (ROOT / "task-analyze-skill/references/global-skill-routing.md").read_text(encoding="utf-8")
+        for target in ("credentials.md", "skill-host-switch.md#change-every-host-together"):
+            self.assertIn(target, routing)
         table = (ROOT / "code-skill/references/skill-host-switch.md").read_text(encoding="utf-8")
         self.assertIn("| Item | " + " | ".join(row["label"] for row in skill_host.HOSTS.values()) + " |", table)
         for row in skill_host.HOSTS.values():

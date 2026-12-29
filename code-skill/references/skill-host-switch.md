@@ -23,7 +23,7 @@ From the Skills root, `python3 -IB code-skill/scripts/skill_host.py` prints the 
 | Project Skills the host discovers | `.agents/skills` | `.claude/skills` | `.agents/skills` |
 | Global guidance file | `AGENTS.md`. A non-empty `AGENTS.override.md` shadows it | `CLAUDE.md` | `GEMINI.md` |
 | Project root guidance | `AGENTS.md` | `AGENTS.md`. A project `CLAUDE.md` imports it with `@AGENTS.md` | `AGENTS.md`. Gemini CLI reads it once `context.fileName` lists it |
-| Routing required in every project | `developer_instructions` in `config.toml` | The same paragraph in global `CLAUDE.md` | The same paragraph in global `GEMINI.md` |
+| Routing required in every project | Global `AGENTS.md` or `developer_instructions` in `config.toml` | The same paragraph in global `CLAUDE.md` | The same paragraph in global `GEMINI.md` |
 | Explicit Skill call | `$code-skill`, or `$qin-codex-skills:code-skill` for the plugin | `/qin-codex-skills:code-skill` | Name the Skill in the request |
 | Session identifier | `CODEX_THREAD_ID` or `CODEX_SESSION_ID` | `CLAUDE_CODE_SESSION_ID` | `GEMINI_SESSION_ID` |
 | Built-in browser | Codex or ChatGPT built-in browser | Browser pane of the Claude desktop app | Antigravity browser agent |
@@ -55,7 +55,9 @@ These rules protect all three hosts at once, whichever one is running:
 
 ## Change every host together
 
-A Skill edit made on one host ships to all three, so finish it for all three:
+Apply this check by default before and after every change, including from Codex. Consider Codex, Claude Code and Gemini separately. Check discovery, paths, configuration, commands, equivalent results and [credential handling](credentials.md). Never require a host name in the request.
+
+For ordinary projects use the active host's tools and preserve all three ways of working. Check only applicable integrations. For changes to shared Skills, their documentation, helpers, tests, templates or packaging, finish the change for all three:
 
 - Add a path, setting or tool that differs as one value in every row of `HOSTS`, then read it from there. Mirror it in the installer's rows and in the table above.
 - Run the affected tests once per host by setting `QIN_SKILL_HOST` to `codex`, `claude` and `gemini`.

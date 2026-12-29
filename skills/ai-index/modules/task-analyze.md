@@ -1,5 +1,7 @@
 # Task Analyze
 
+The [routing block](../../../task-analyze-skill/assets/global-agents-entry-rule.md) loads the [guide](../../../task-analyze-skill/references/global-skill-routing.md) for every change. The `default-routing` operation in Management activates it independently of the startup and closeout blocks.
+
 At the first version-sensitive step, follow [runtime preflight](../../../management-skill/references/runtime-preflight.md) through the selected executable to the actual operation. Keep project constraints and tool installation permissions in scope.
 
 Start at [SKILL.md](../../../task-analyze-skill/SKILL.md). Its [global entry rule](../../../task-analyze-skill/assets/global-agents-entry-rule.md) is the maintained installation input for global AGENTS behavior; it is not permission to overwrite user AGENTS.

@@ -180,7 +180,7 @@ class TaskCacheCleanupTests(ProjectCacheTestCase):
             shutil.copyfile(SCRIPTS / name, scripts / name)
         code_scripts = installed / "code-skill" / "scripts"
         code_scripts.mkdir(parents=True)
-        for helper in ("hidden_process.py", "skill_host.py"):
+        for helper in ("hidden_process.py", "skill_host.py", "credential_guard.py"):
             shutil.copyfile(SCRIPTS.parents[1] / "code-skill" / "scripts" / helper, code_scripts / helper)
         environment = dict(os.environ, CODEX_HOME=str(profile), PIP_CACHE_DIR=str(profile), NPM_CONFIG_CACHE=str(profile), PYTHONDONTWRITEBYTECODE="")
         probe = """

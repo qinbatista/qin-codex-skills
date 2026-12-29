@@ -28,6 +28,20 @@
           "symbol": "Complete action requests",
           "anchor": "## Complete action requests",
           "summary": "Separate a question from a request for implementation and delivery."
+        },
+        {
+          "id": "routing-block",
+          "file": "task-analyze-skill/assets/global-agents-entry-rule.md",
+          "symbol": "<!-- qin-codex-skills routing -->",
+          "anchor": "<!-- qin-codex-skills routing -->",
+          "summary": "Locate the independently installable routing block."
+        },
+        {
+          "id": "global-guide",
+          "file": "task-analyze-skill/references/global-skill-routing.md",
+          "symbol": "Require routing across projects",
+          "anchor": "## Require routing across projects",
+          "summary": "Select the matching entries on every change."
         }
       ],
       "features": [
@@ -36,6 +50,8 @@
           "action": "Identify the requested outcome and actual project.",
           "steps": [
             "action",
+            "routing-block",
+            "global-guide",
             "management/index-scope",
             "management/index-startup"
           ],
@@ -332,6 +348,20 @@
           "symbol": "_in_codex_storage",
           "anchor": "def _in_codex_storage(path: Path, *, environ: Mapping[str, str] | None = None) -> bool:",
           "summary": "Refuse task Cache owners and final outputs inside the storage or installed Skills of any supported host."
+        },
+        {
+          "id": "staged-audit",
+          "file": "workflow-skill/scripts/task_cache_cleanup.py",
+          "symbol": "audit_staged_files",
+          "anchor": "def audit_staged_files(project_root, *, max_bytes=DEFAULT_STAGED_MAX_BYTES, allow_paths=(), budget_seconds=30):",
+          "summary": "Apply the credential check independently of media exemptions."
+        },
+        {
+          "id": "credential-test",
+          "file": "workflow-skill/tests/test_credential_guard.py",
+          "symbol": "test_clean_tip_cannot_hide_an_earlier_blob_or_message",
+          "anchor": "def test_clean_tip_cannot_hide_an_earlier_blob_or_message(self):",
+          "summary": "Exercise real Git history and redacted failures."
         }
       ],
       "features": [
@@ -367,7 +397,11 @@
           "id": "delivery",
           "action": "Deliver a verified change to its configured branch.",
           "steps": [
-            "linear-delivery"
+            "staged-audit",
+            "code/credential-index",
+            "linear-delivery",
+            "code/credential-history",
+            "credential-test"
           ],
           "result": "The reviewed range is linear and its tip matches the remote ref.",
           "verify": "Compare the full remote ref with local HEAD after push.",
@@ -377,6 +411,12 @@
               "cause": "Only the last commit was inspected.",
               "guard": "Check every commit in the outgoing range.",
               "check": "Reject a history containing a merge followed by a regular commit."
+            },
+            {
+              "symptom": "Delivery accepts a clean file after a credential was staged or committed.",
+              "cause": "Only the working copy or final diff was checked.",
+              "guard": "Inspect staged blobs and each outgoing commit, including messages.",
+              "check": "Stage a synthetic value, clean the working copy, then test a history that adds and removes it. Both must fail."
             }
           ]
         }
@@ -448,6 +488,48 @@
           "symbol": "SkillHostTests.test_new_host_locations_go_through_the_owner",
           "anchor": "def test_new_host_locations_go_through_the_owner(self):",
           "summary": "Fail when a script names a host location outside the owning table beyond the reviewed uses."
+        },
+        {
+          "id": "credential-policy",
+          "file": "code-skill/references/credentials.md",
+          "symbol": "Configure at runtime",
+          "anchor": "## Configure at runtime",
+          "summary": "Use private .env variables behind a trusted runtime boundary."
+        },
+        {
+          "id": "credential-files",
+          "file": "code-skill/scripts/credential_guard.py",
+          "symbol": "check_stream",
+          "anchor": "def check_stream(stream, *, template=False, size=None, deadline=None):",
+          "summary": "Check selected bytes or an empty variable template."
+        },
+        {
+          "id": "credential-index",
+          "file": "code-skill/scripts/credential_guard.py",
+          "symbol": "git_issues",
+          "anchor": "def git_issues(repo, commits=None, *, deadline=None):",
+          "summary": "Check exact Git blobs and report only safe locations and categories."
+        },
+        {
+          "id": "credential-history",
+          "file": "code-skill/scripts/credential_guard.py",
+          "symbol": "check_outgoing",
+          "anchor": "def check_outgoing(repo, base, tip):",
+          "summary": "Inspect each outgoing commit, including its message."
+        },
+        {
+          "id": "host-entries",
+          "file": "code-skill/tests/test_skill_host.py",
+          "symbol": "test_every_skill_entry_and_the_host_table_name_each_host",
+          "anchor": "def test_every_skill_entry_and_the_host_table_name_each_host(self):",
+          "summary": "Require both rules in all eight entries and the central route."
+        },
+        {
+          "id": "credential-runtime-test",
+          "file": "code-skill/tests/test_project_agent.py",
+          "symbol": "ProjectAgentTests.test_environment_callback_checks_runtime_input_before_transport",
+          "anchor": "def test_environment_callback_checks_runtime_input_before_transport(self):",
+          "summary": "Prove missing and blank variables stop before transport and runtime values stay out of errors."
         }
       ],
       "features": [
@@ -465,19 +547,22 @@
           "id": "project-agent",
           "action": "Adopt the paired API and AI agent templates.",
           "steps": [
+            "credential-policy",
             "agent-instructions",
-            "agent-request"
+            "agent-request",
+            "credential-runtime-test"
           ],
-          "result": "Each host controls the workflow, evidence and credentials.",
-          "verify": "Run the template contract tests with distinct steps and an unavailable credential."
+          "result": "The host supplies a private runtime variable to the server-side callback and keeps credentials out of client artifacts.",
+          "verify": "Run the environment callback test with missing, blank and ephemeral values and a failing transport."
         },
         {
           "id": "host-switch",
-          "action": "Resolve a path, setting or tool that differs between Codex, Claude Code and Gemini.",
+          "action": "Check every change on Codex, Claude Code and Gemini. Resolve host-specific locations from the selected row.",
           "steps": [
             "skill-host-select",
             "skill-host-test",
-            "skill-host-guard"
+            "skill-host-guard",
+            "host-entries"
           ],
           "result": "A helper reads one row where hosts differ and every row where a guard must hold on all hosts.",
           "verify": "Select each host by setting, script home and marker, then compare the installer rows with the owner.",
@@ -495,6 +580,18 @@
               "check": "Run the affected tests with QIN_SKILL_HOST set to codex, claude and gemini."
             }
           ]
+        },
+        {
+          "id": "credentials",
+          "action": "Introduce a runtime credential or review a proposed change.",
+          "steps": [
+            "credential-policy",
+            "credential-files",
+            "credential-index",
+            "credential-history"
+          ],
+          "result": "Private values stay outside source, clients and delivery. Findings block publication without echoing values.",
+          "verify": "Exercise synthetic literals, missing variables, safe references and empty templates. Inspect built clients separately."
         }
       ]
     },
@@ -554,7 +651,7 @@
     },
     {
       "id": "prompt",
-      "summary": "Reusable prompt and durable AI-instruction contracts",
+      "summary": "Reusable prompt and durable AI-instruction contracts. Apply credential and host checks to reusable prompts and generated examples.",
       "document": "skills/ai-index/modules/prompt.md",
       "sources": [
         "prompt-skill"
@@ -605,7 +702,7 @@
     },
     {
       "id": "optimization",
-      "summary": "Repeatable local execution, enforce-first agent-text auditing and blinded ablation, and measured optimization",
+      "summary": "Repeatable local execution, enforce-first agent-text auditing and blinded ablation, and measured optimization. Apply credential and host checks to optimization scripts, experiments and reports.",
       "document": "skills/ai-index/modules/optimization.md",
       "sources": [
         "optimization-skill"
@@ -694,7 +791,7 @@
     },
     {
       "id": "project-memory",
-      "summary": "Exact-project Obsidian knowledge and inline closure with user-managed Codex sessions",
+      "summary": "Exact-project Obsidian knowledge and inline closure with user-managed Codex sessions. Keep credentials out of memory and apply the shared host checks before writes.",
       "document": "skills/ai-index/modules/project-memory.md",
       "sources": [
         "project-memory-skill"
@@ -1149,8 +1246,8 @@
           "id": "installer-closeout-install",
           "file": "management-skill/scripts/sync_global_skills.py",
           "symbol": "install_global_agents",
-          "anchor": "def install_global_agents(source_dir, skills_dir, *, startup_only=False, closeout_only=False):",
-          "summary": "Recoverably install the selected explicit global guidance mode with idempotence and exact backup restoration."
+          "anchor": "def install_global_agents(source_dir, skills_dir, *, startup_only=False, closeout_only=False, routing_only=False):",
+          "summary": "Install explicit guidance modes with persistent backups and idempotent readback."
         },
         {
           "id": "skill-routing-test",
@@ -1403,6 +1500,20 @@
           "symbol": "GlobalSkillRegressionGateTests.test_unit_checks_run_once_as_each_host_and_name_the_failing_host",
           "anchor": "def test_unit_checks_run_once_as_each_host_and_name_the_failing_host(self):",
           "summary": "Keep every Skill's unit check in the host matrix for the source candidate."
+        },
+        {
+          "id": "host-routing",
+          "file": "management-skill/scripts/sync_global_skills.py",
+          "symbol": "routing_rule",
+          "anchor": "def routing_rule(template):",
+          "summary": "Bind the managed block to the selected grouped guide and reject a shadowed or missing entry."
+        },
+        {
+          "id": "host-routing-test",
+          "file": "management-skill/tests/test_sync_global_skills_readme.py",
+          "symbol": "test_routing_only_preserves_personal_rules_and_resolves_each_installed_guide",
+          "anchor": "def test_routing_only_preserves_personal_rules_and_resolves_each_installed_guide(self):",
+          "summary": "Verify three paths, repeat installation, restoration and ambiguous markers."
         }
       ],
       "features": [
@@ -1574,6 +1685,26 @@
               "cause": "The Claude group and the shared group have independent daily records.",
               "guard": "Verify one commit and preflight every installed group before explicit synchronization.",
               "check": "Change bytes without changing the version and synchronize twice. Verify two writes on the first run and none on the second."
+            }
+          ]
+        },
+        {
+          "id": "default-routing",
+          "action": "Activate the installed pack by default on a selected host.",
+          "steps": [
+            "global-guidance-target",
+            "installer-closeout-install",
+            "host-routing",
+            "host-routing-test"
+          ],
+          "result": "Only the marked rule changes. It points to the installed guide and the previous file remains restorable.",
+          "verify": "Install twice for each host, verify the path and preserved guidance, and restore the first backup.",
+          "pitfalls": [
+            {
+              "symptom": "An installed Skill is not consulted for an ordinary change.",
+              "cause": "Discovery alone does not require the host to read the guide.",
+              "guard": "On request activate the routing block for the host and require both rules at every entry.",
+              "check": "Check all three global files and the eight installed entries."
             }
           ]
         }
