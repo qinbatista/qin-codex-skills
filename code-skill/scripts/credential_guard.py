@@ -7,7 +7,7 @@ import subprocess
 import time
 from pathlib import Path, PurePosixPath
 
-from hidden_process import hidden_process_options
+from hidden_process import git_command, hidden_process_options
 
 
 PRIVATE_FILE = re.compile(
@@ -120,7 +120,7 @@ def _git(repo, *args, deadline):
     if remaining <= 0:
         raise ValueError("Credential inspection timed out")
     try:
-        result = subprocess.run(["git", "--no-replace-objects", *args], cwd=repo, capture_output=True, timeout=remaining, **hidden_process_options())
+        result = subprocess.run(git_command("--no-replace-objects", *args), cwd=repo, capture_output=True, timeout=remaining, **hidden_process_options())
     except subprocess.TimeoutExpired:
         raise ValueError("Credential inspection timed out") from None
     if result.returncode:
@@ -164,7 +164,7 @@ def git_issues(repo, commits=None, *, deadline=None):
                 blobs.setdefault((oid, PurePosixPath(path).name == ".env.example"), info)
     if not blobs:
         return issues
-    with subprocess.Popen(["git", "--no-replace-objects", "cat-file", "--batch"], cwd=repo, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **hidden_process_options()) as git:
+    with subprocess.Popen(git_command("--no-replace-objects", "cat-file", "--batch"), cwd=repo, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **hidden_process_options()) as git:
         try:
             for (oid, is_template), info in blobs.items():
                 git.stdin.write(oid + b"\n")
@@ -190,7 +190,7 @@ def check_outgoing(repo, base, tip):
     if not all(re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", rev) for rev in (base, tip)):
         raise ValueError("Full commit hashes required")
     deadline = time.monotonic() + 90
-    commits = _git(repo, "rev-list", f"{base}..{tip}", deadline=deadline).decode("ascii").splitlines()
+    commits = _git(repo, "rev-list", f"{base}..{tip}", "--", deadline=deadline).decode("ascii").splitlines()
     issues = git_issues(repo, commits, deadline=deadline)
     if issues:
         raise ValueError("Credential check blocked delivery: " + json.dumps(issues))

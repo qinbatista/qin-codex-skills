@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import project_change_memory as memory
+from hidden_process import replace_file
 
 
 SCHEMA_VERSION = 1
@@ -193,7 +194,9 @@ def _paths(project_root, vault):
 
 
 def _confined(vault, path):
-    if not path.resolve().is_relative_to(vault):
+    resolved = path.resolve()
+    # Windows can spell the same folder differently when another session creates it during resolve().
+    if not resolved.is_relative_to(vault) and not (vault.exists() and any(parent.exists() and parent.samefile(vault) for parent in resolved.parents)):
         raise ValueError("memory path escapes the Obsidian vault")
     current = path
     while current != vault:
@@ -335,7 +338,7 @@ def _atomic_text(path, value, vault):
         os.fsync(handle.fileno())
     try:
         _confined(vault, path)
-        temporary.replace(path)
+        replace_file(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 

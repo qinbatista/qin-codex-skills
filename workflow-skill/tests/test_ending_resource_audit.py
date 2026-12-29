@@ -21,6 +21,7 @@ from test_project_cache_artifact_policy import ProjectCacheTestCase
 
 class EndingResourceAuditTests(ProjectCacheTestCase):
     fixture_task_name = "ending-audit-tests"
+    short_fixture = True
 
     def setUp(self):
         self.project = self.fixture_root / "p"

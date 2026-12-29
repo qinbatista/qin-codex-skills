@@ -7,12 +7,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
-from hidden_process import hidden_process_options
+from hidden_process import git_command, hidden_process_options
 from credential_guard import check_outgoing
 
 
 def _git(repo, *args):
-    result = subprocess.run(["git", "--no-replace-objects", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", **hidden_process_options())
+    result = subprocess.run(git_command("--no-replace-objects", *args), cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", **hidden_process_options())
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or "Cannot verify Git history")
     return result.stdout.strip()
@@ -25,9 +25,9 @@ def check_linear_history(repo, base, tip):
             raise ValueError("Use full commit hashes for the fetched base and candidate tip")
         if _git(repo, "cat-file", "-t", commit) != "commit":
             raise ValueError(f"Expected a commit: {commit}")
-    if _git(repo, "rev-list", "-1", f"{tip}..{base}"):
+    if _git(repo, "rev-list", "-1", f"{tip}..{base}", "--"):
         raise RuntimeError(f"Candidate {tip} does not contain destination {base}")
-    merge = _git(repo, "rev-list", "-1", "--min-parents=2", f"{base}..{tip}")
+    merge = _git(repo, "rev-list", "-1", "--min-parents=2", f"{base}..{tip}", "--")
     if merge:
         raise RuntimeError(f"Merge commit {merge} in {base}..{tip}. Reconcile the range before delivery.")
     check_outgoing(repo, base, tip)

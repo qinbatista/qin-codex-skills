@@ -15,7 +15,7 @@ import zipfile
 from contextlib import ExitStack
 from pathlib import Path, PurePosixPath
 from unittest import mock
-from test_project_cache_artifact_policy import ProjectCacheTestCase
+from test_project_cache_artifact_policy import ProjectCacheTestCase, external_fixture
 
 
 MODULE_PATH = Path(__file__).resolve().parents[1] / "scripts" / "sync_global_skills.py"
@@ -214,7 +214,9 @@ class SyncGlobalSkillsReadmeTest(ProjectCacheTestCase):
             self.assertEqual(list((registry / "runs").glob("*.json")), [])
 
     def test_publisher_uses_the_same_project_from_checkout_and_registered_cwd(self):
-        project = Path(self.codex_sandbox.name) / "project"
+        scope = external_fixture("publisher-cwd", short=True)
+        project = scope.__enter__() / "project"
+        self.addCleanup(scope.__exit__, None, None, None)
         project.mkdir()
         probe = """
 import json, sys
@@ -619,6 +621,9 @@ with publisher.temporary_workspace("check-") as directory:
         sync_global_skills.run_command(["git", "init", "--bare", str(remote)])
         sync_global_skills.run_command(["git", "config", "user.name", "Plugin Release Test"], cwd=source)
         sync_global_skills.run_command(["git", "config", "user.email", "release@example.invalid"], cwd=source)
+        for repository in (source, remote):
+            sync_global_skills.run_command(["git", "config", "core.autocrlf", "false"], cwd=repository)
+            sync_global_skills.run_command(["git", "config", "core.longpaths", "true"], cwd=repository)
         sync_global_skills.run_command(["git", "remote", "add", "origin", str(remote)], cwd=source)
         manifests = source / "plugins" / pack
         manifests.mkdir(parents=True)
@@ -635,7 +640,7 @@ with publisher.temporary_workspace("check-") as directory:
         (source / "README.md").write_text("Authoring checkout\n", encoding="utf-8")
         prepare = [*publish[:-1], "--prepare"]
         for index, text in enumerate(("First package", "Updated package", "Prepared update")):
-            skill.write_text(text + "\n", encoding="utf-8")
+            skill.write_bytes((text + "\n").encode("utf-8"))
             git("add", "--all")
             if index != 1:
                 sync_global_skills.run_command(prepare, cwd=source)

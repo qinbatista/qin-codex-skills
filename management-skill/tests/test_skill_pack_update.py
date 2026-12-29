@@ -8,7 +8,7 @@ import runpy
 import sys
 import zipfile
 from datetime import date
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from unittest import mock
 
 from test_project_cache_artifact_policy import ProjectCacheTestCase
@@ -18,6 +18,8 @@ import skill_pack_update as updates
 
 
 class SkillPackUpdateTests(ProjectCacheTestCase):
+    short_fixture = True
+
     def setUp(self):
         self.root = self.fixture_root / "skills"
         self.files = {name + "/SKILL.md": name.encode() for name in updates.SKILLS}
@@ -301,7 +303,7 @@ class SkillPackUpdateTests(ProjectCacheTestCase):
     def previous_group(self, group, layout):
         installer = updates.installer
         package = installer.package_files(self.archive(), updates.PACK)
-        package[Path("plugin.json")] = (json.dumps({"name": installer.LEGACY, "version": "1.7.4"}).encode(), 0)
+        package[PurePosixPath("plugin.json")] = (json.dumps({"name": installer.LEGACY, "version": "1.7.4"}).encode(), 0)
         old = group.with_name(installer.LEGACY)
         for path, (contents, _) in installer.layout_files(package, layout).items():
             target = old / path

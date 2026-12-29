@@ -10,7 +10,7 @@ from pathlib import Path, PurePosixPath
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "code-skill" / "scripts"))
-from hidden_process import hidden_process_options
+from hidden_process import git_command, hidden_process_options
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "management-skill" / "scripts"))
 from install_skill_pack import PACKS, skill_file
 
@@ -21,7 +21,7 @@ MARKETPLACE = ".agents/plugins/marketplace.json"
 
 def git(project, *args, content=None):
     result = subprocess.run(
-        ["git", *args], cwd=project, input=content, capture_output=True, check=True,
+        git_command(*args), cwd=project, input=content, capture_output=True, check=True,
         **hidden_process_options(),
     )
     return result.stdout

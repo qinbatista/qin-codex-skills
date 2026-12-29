@@ -13,7 +13,7 @@ sys.path.insert(0, str(REPO_ROOT / "workflow-skill" / "scripts"))
 from task_artifact_paths import task_artifact_scope
 
 sys.path.insert(0, str(REPO_ROOT / "code-skill" / "scripts"))
-from hidden_process import hidden_process_options
+from hidden_process import git_command, hidden_process_options
 
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "agent_text_eval.py"
 SPEC = importlib.util.spec_from_file_location("agent_text_eval_test_module", SCRIPT_PATH)
@@ -49,9 +49,9 @@ class AgentTextEvalTests(unittest.TestCase):
         (repo / "Cache" / "temp-ignored").mkdir(parents=True)
         (repo / "Cache" / "temp-ignored" / "AGENTS.md").write_text("ignored scratch\n", encoding="utf-8")
         git_env = {**os.environ, "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "t@example.invalid", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
-        subprocess.run(["git", "-C", str(repo), "init", "-b", "main"], check=True, capture_output=True, text=True, env=git_env, **hidden_process_options())
-        subprocess.run(["git", "-C", str(repo), "add", "src", "AGENTS.md", "CLAUDE.md", ".cursor", ".github", "skills", "docs"], check=True, capture_output=True, text=True, env=git_env, **hidden_process_options())
-        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "Initial"], check=True, capture_output=True, text=True, env=git_env, **hidden_process_options())
+        subprocess.run(git_command("-C", str(repo), "init", "-b", "main"), check=True, capture_output=True, text=True, env=git_env, **hidden_process_options())
+        subprocess.run(git_command("-C", str(repo), "add", "src", "AGENTS.md", "CLAUDE.md", ".cursor", ".github", "skills", "docs"), check=True, capture_output=True, text=True, env=git_env, **hidden_process_options())
+        subprocess.run(git_command("-C", str(repo), "commit", "-q", "-m", "Initial"), check=True, capture_output=True, text=True, env=git_env, **hidden_process_options())
 
     def test_inventory_discovers_all_categories_bytes_duplicates_and_broken_links(self):
         with tempfile.TemporaryDirectory(dir=self.cache) as directory:
@@ -95,7 +95,7 @@ class AgentTextEvalTests(unittest.TestCase):
             rep_c = Path(prepared["conditions"]["C"]["replicates"][0]["worktree"])
             self.assertFalse((rep_c / "skills/demo-skill/SKILL.md").exists())
             self.assertEqual((rep_c / "src/app.py").read_text(encoding="utf-8"), (repo / "src/app.py").read_text(encoding="utf-8"))
-            log_msg = subprocess.run(["git", "-C", str(rep_c), "log", "-1", "--format=%s"], check=True, capture_output=True, text=True, **hidden_process_options()).stdout.strip()
+            log_msg = subprocess.run(git_command("-C", str(rep_c), "log", "-1", "--format=%s"), check=True, capture_output=True, text=True, **hidden_process_options()).stdout.strip()
             self.assertEqual(log_msg, "Eval snapshot")
 
             bad_spec = {"schema_version": 1, "conditions": {"BAD": {"replace": {"src/app.py": "broken\n"}}}}

@@ -785,6 +785,21 @@ class ProjectKnowledgeTests(unittest.TestCase):
         self.assertEqual(repaired["status"], "duplicate")
         self.assertTrue(repaired["read_back_verified"])
 
+    def test_another_spelling_of_the_vault_is_inside_and_another_folder_is_not(self):
+        path = self.vault / "Projects" / "New" / ".memory.lock"
+        if sys.platform == "win32":
+            alias = Path("\\\\?\\" + str(self.vault.resolve()))
+        else:
+            alias = self.root / "alias"
+            alias.symlink_to(self.vault, target_is_directory=True)
+        for spelling, inside in ((alias, True), (self.project, False)):
+            with self.subTest(inside=inside), mock.patch.object(Path, "resolve", return_value=spelling / "Projects" / "New" / ".memory.lock"):
+                if inside:
+                    self.assertEqual(knowledge._confined(self.vault, path), path)
+                else:
+                    with self.assertRaisesRegex(ValueError, "escapes"):
+                        knowledge._confined(self.vault, path)
+
     def test_concurrent_process_updates_keep_both_module_entries(self):
         program = "import sys; sys.path.insert(0, sys.argv[1]); import project_knowledge as knowledge; result=knowledge.apply_entries(sys.argv[2],sys.argv[3],[{'scope':'module','module':sys.argv[4],'summary':'Preserve the module contract'}],event_id=sys.argv[4]); print(result['status'])"
         processes = []

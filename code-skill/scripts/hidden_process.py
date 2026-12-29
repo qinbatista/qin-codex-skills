@@ -1,8 +1,10 @@
-"""Options for console-free child processes without changing subprocess semantics."""
+"""Shared process, Git and file operations that need different handling on Windows."""
 
 import copy
+import os
 import subprocess
 import sys
+import time
 
 
 def hidden_process_options(*, creationflags=0, startupinfo=None):
@@ -24,3 +26,22 @@ def hidden_process_options(*, creationflags=0, startupinfo=None):
             "startupinfo": hidden_startup,
         }
     return {}
+
+
+def git_command(*arguments):
+    """Build a Git command that also works past the 260-character Windows path limit."""
+    options = ("-c", "core.longpaths=true") if sys.platform == "win32" else ()
+    return ["git", *options, *arguments]
+
+
+def replace_file(source, target, *, timeout=3):
+    """Swap in a finished file. Windows refuses while another session briefly reads the target, so wait for it."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if sys.platform != "win32" or time.monotonic() >= deadline:
+                raise
+        time.sleep(0.02)

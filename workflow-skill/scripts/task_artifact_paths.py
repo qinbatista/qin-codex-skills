@@ -26,7 +26,7 @@ if __name__ == "__main__":
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import task_cache_cleanup
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
-from hidden_process import hidden_process_options
+from hidden_process import git_command, hidden_process_options
 import skill_host
 
 
@@ -82,8 +82,8 @@ def verify_cache_git(project_root: str | Path, path: str | Path) -> None:
     # Query the nearest repository from its root so ignored nested test projects
     # do not force Git to discover a repository from a Windows long path.
     launch_cwd = project.anchor if os.name == "nt" else None
-    ignored = subprocess.run([git, "-C", str(git_root), "check-ignore", "-q", str(relative)], cwd=launch_cwd, capture_output=True, timeout=30, shell=False, **hidden_process_options())
-    tracked = subprocess.run([git, "-C", str(git_root), "ls-files", "-z", "--", str(cache_relative)], cwd=launch_cwd, capture_output=True, timeout=30, shell=False, **hidden_process_options())
+    ignored = subprocess.run(git_command("-C", str(git_root), "check-ignore", "-q", str(relative)), cwd=launch_cwd, capture_output=True, timeout=30, shell=False, **hidden_process_options())
+    tracked = subprocess.run(git_command("-C", str(git_root), "ls-files", "-z", "--", str(cache_relative)), cwd=launch_cwd, capture_output=True, timeout=30, shell=False, **hidden_process_options())
     if ignored.returncode != 0 or tracked.returncode != 0 or tracked.stdout:
         raise ValueError(f"project Cache must be ignored and contain no tracked files: {project}; "
                          f"ignore_exit={ignored.returncode}, tracked_exit={tracked.returncode}, tracked_bytes={len(tracked.stdout)}")

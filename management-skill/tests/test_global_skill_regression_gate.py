@@ -145,6 +145,17 @@ print(os.environ["QIN_SKILL_HOST"])
         self.assertEqual(result["status"], "fail")
         self.assertEqual((result["test_count"], result["passed_count"]), (0, 0))
 
+    def test_failure_report_names_tests_that_the_output_tail_omits(self):
+        output = "ERROR: test_first (suite.Case)\n" + "x" * 5000 + "\nFAIL: test_last (suite.Case)\nRan 2 tests\n"
+        completed = subprocess.CompletedProcess(["test"], 1, stdout="", stderr=output)
+        native_run = subprocess.run
+        def execute(command, **kwargs):
+            return completed if command == ["test"] else native_run(command, **kwargs)
+        with mock.patch.object(GATE, "verify_cache_git"), mock.patch.object(GATE.subprocess, "run", side_effect=execute):
+            result = GATE.command_result("names", "source", ["test"], PROJECT_ROOT, 1, {})
+        self.assertNotIn("test_first", result["stderr_tail"])
+        self.assertEqual(result["failed_tests"], ["ERROR: test_first", "FAIL: test_last"])
+
     def test_unit_checks_run_once_as_each_host_and_name_the_failing_host(self):
         catalog = GATE.load_catalog(PROJECT_ROOT)
         matrix = {check["id"] for check in catalog["checks"] if check.get("each_host") == ["source"]}

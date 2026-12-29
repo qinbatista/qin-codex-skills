@@ -301,6 +301,8 @@ def command_result(check_id: str, target: str, command: list[str], root: Path, t
         "command": ["<python>" if value == sys.executable else sanitized_tail(value, replacements) for value in command],
         "stdout_tail": "" if passed else sanitized_tail(completed.stdout, replacements),
         "stderr_tail": "" if passed else sanitized_tail(completed.stderr, replacements),
+        # The tail can cut off earlier failures. Name every failed test.
+        "failed_tests": [] if passed else sorted(set(re.findall(r"^(?:FAIL|ERROR): \S+", combined, re.M))),
     }
 
 

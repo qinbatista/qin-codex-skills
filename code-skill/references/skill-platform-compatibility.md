@@ -6,6 +6,8 @@ For scripts, tests, and background commands, use portable host APIs and keep exe
 - Use `pathlib` and environment/config discovery; keep local machine paths out of source. Apply the [project Cache artifact policy](../../workflow-skill/references/project-cache-artifact-policy.md) before task-support writes. Use `tempfile` only with `dir` inside the resolved project Cache task owner, bind child temporary/output/cache paths before launch, and suppress project-local bytecode/test caches. Native project runtime/asset owners keep their required boundaries.
 - Resolve external tools through PATH-aware discovery before launching. Use `sys.executable` for child Python and subprocess argument arrays instead of `shell=True`.
 - Guard OS-specific imports, APIs, and subprocess options such as `fcntl`, `msvcrt`, `os.killpg`, `os.startfile`, `start_new_session`, and Windows `creationflags`.
+- Windows limits ordinary paths to 260 characters, and a registered Cache run adds 69 to the project path. Build Git commands with `git_command()` from `hidden_process.py`, which enables long paths. Put `--` after a revision range so Git never tests it as a filename. A child working directory cannot exceed the limit, so keep nested projects shallow.
+- Compare measured waits with a controlled clock. Windows timers can advance in steps of about 16 ms.
 - A wrapper forwards arguments and exit status; it does not duplicate business logic.
 
 ## Quiet execution

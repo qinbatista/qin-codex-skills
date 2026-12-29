@@ -42,14 +42,18 @@ NATIVE_FIXTURE_CLEANUP = (sys.platform == "darwin" or sys.platform.startswith("l
 
 
 @contextmanager
-def external_fixture(task_name="external-policy-test", *, cache_root=None):
-    configured = cache_root if cache_root is not None else os.environ.get("CODEX_PROJECT_CACHE_ROOT")
+def external_fixture(task_name="external-policy-test", *, cache_root=None, short=False):
+    # The Windows release gate nests this pack three runs deep. Deep fixtures ask for its shorter owned run.
+    gate_owner = os.environ.get("QIN_SKILL_GATE_FIXTURE_ROOT") if short and cache_root is None else None
+    configured = cache_root if cache_root is not None else gate_owner or os.environ.get("CODEX_PROJECT_CACHE_ROOT")
     if not configured and not NATIVE_FIXTURE_CLEANUP:
         raise RuntimeError("Fixture-owned runs need the supported native cleanup probe; supply an existing CODEX_PROJECT_CACHE_ROOT so its caller retains the outer lifecycle")
     task_id = f"{task_name}-{uuid.uuid4().hex}"
     task_root = None
     try:
-        task_root = ARTIFACTS.validate_task_directory(configured, SKILLS_ROOT) if configured else ARTIFACTS.resolve_task_artifact_root(SKILLS_ROOT, task_id, create=True)
+        if gate_owner and not SKILLS_ROOT.is_relative_to(gate_owner):
+            raise ValueError("The gate fixture owner must contain the isolated candidate")
+        task_root = Path(gate_owner) if gate_owner else ARTIFACTS.validate_task_directory(configured, SKILLS_ROOT) if configured else ARTIFACTS.resolve_task_artifact_root(SKILLS_ROOT, task_id, create=True)
         if not task_root.is_dir():
             raise ValueError("The configured fixture owner must already exist")
         with tempfile.TemporaryDirectory(prefix="p-", dir=task_root) as directory:
@@ -67,9 +71,10 @@ def external_fixture(task_name="external-policy-test", *, cache_root=None):
 
 class ProjectCacheTestCase(unittest.TestCase):
     fixture_task_name = "skill-fixture-tests"
+    short_fixture = False
 
     def run(self, result=None):
-        with external_fixture(self.fixture_task_name) as fixture:
+        with external_fixture(self.fixture_task_name, short=self.short_fixture) as fixture:
             self.fixture_root = fixture
             with mock.patch.object(tempfile, "tempdir", str(fixture)), mock.patch.dict(os.environ, {name: str(fixture) for name in ("TMP", "TEMP", "TMPDIR")}):
                 try:

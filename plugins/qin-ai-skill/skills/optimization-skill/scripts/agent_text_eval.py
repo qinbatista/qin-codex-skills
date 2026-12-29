@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
-from hidden_process import hidden_process_options
+from hidden_process import git_command, hidden_process_options
 
 SCHEMA_VERSION = 1
 DEFAULT_EXCLUDED_DIRS = {".git", "Cache", "cache", "node_modules", ".venv", "venv", "dist", "build", "__pycache__"}
@@ -198,7 +198,7 @@ def _validate_relative_repo_path(path_text: str) -> str:
 
 
 def _run_git(repo_dir: Path, args: list[str], *, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    result = subprocess.run(["git", "-C", str(repo_dir), *args], capture_output=True, text=True, encoding="utf-8", env=env, timeout=120, **hidden_process_options())
+    result = subprocess.run(git_command("-C", str(repo_dir), *args), capture_output=True, text=True, encoding="utf-8", env=env, timeout=120, **hidden_process_options())
     if result.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed in {repo_dir}: {(result.stderr or result.stdout).strip()}")
     return result

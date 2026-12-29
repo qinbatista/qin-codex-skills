@@ -16,6 +16,8 @@ from test_project_cache_artifact_policy import ProjectCacheTestCase
 
 
 class CredentialGuardTests(ProjectCacheTestCase):
+    short_fixture = True
+
     def setUp(self):
         self.value = secrets.token_hex(16)
         self.git("init", "-q")

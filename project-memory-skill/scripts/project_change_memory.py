@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
-from hidden_process import hidden_process_options
+from hidden_process import hidden_process_options, replace_file
 import skill_host
 
 
@@ -313,7 +313,7 @@ def _replace_jsonl(path, records):
         replacement = Path(handle.name)
         for record in records:
             handle.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
-    replacement.replace(path)
+    replace_file(replacement, path)
 
 
 def _invalidated_record_ids(store_path):

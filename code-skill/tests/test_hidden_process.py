@@ -5,7 +5,7 @@ import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "hidden_process.py"
@@ -77,6 +77,32 @@ class HiddenProcessOptionsTests(unittest.TestCase):
         for platform in ("darwin", "linux"):
             with self.subTest(platform=platform), patch.object(hidden_process, "sys", SimpleNamespace(platform=platform)), patch.object(hidden_process, "subprocess", SimpleNamespace()):
                 self.assertEqual(hidden_process.hidden_process_options(creationflags=WINDOWS_API.CREATE_NEW_PROCESS_GROUP, startupinfo=FakeStartupInfo()), {})
+
+
+class GitCommandTests(unittest.TestCase):
+    def test_only_windows_enables_long_paths_before_the_subcommand(self):
+        for platform, options in (("win32", ["-c", "core.longpaths=true"]), ("darwin", []), ("linux", [])):
+            with self.subTest(platform=platform), patch.object(hidden_process, "sys", SimpleNamespace(platform=platform)):
+                self.assertEqual(hidden_process.git_command("-C", "repo", "status"), ["git", *options, "-C", "repo", "status"])
+
+
+class ReplaceFileTests(unittest.TestCase):
+    def outcome(self, platform, results, *, timeout=3):
+        clock = SimpleNamespace(monotonic=Mock(side_effect=range(100)), sleep=Mock())
+        with patch.object(hidden_process, "sys", SimpleNamespace(platform=platform)), patch.object(hidden_process, "time", clock), \
+                patch.object(hidden_process.os, "replace", side_effect=results) as replace:
+            hidden_process.replace_file("new", "current", timeout=timeout)
+        return replace.call_count
+
+    def test_windows_waits_for_a_reader_and_reports_a_lasting_refusal(self):
+        self.assertEqual(self.outcome("win32", [PermissionError(), PermissionError(), None], timeout=50), 3)
+        with self.assertRaises(PermissionError):
+            self.outcome("win32", [PermissionError()] * 10)
+
+    def test_other_systems_and_other_errors_fail_at_once(self):
+        for platform, error in (("darwin", PermissionError), ("linux", PermissionError), ("win32", FileNotFoundError)):
+            with self.subTest(platform=platform, error=error), self.assertRaises(error):
+                self.outcome(platform, [error(), None], timeout=50)
 
 
 class HiddenProcessRuntimeTests(unittest.TestCase):

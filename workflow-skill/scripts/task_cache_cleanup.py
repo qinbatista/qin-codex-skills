@@ -32,7 +32,7 @@ if __name__ == "__main__":
 import task_artifact_paths as artifacts
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "code-skill" / "scripts"))
-from hidden_process import hidden_process_options
+from hidden_process import git_command, hidden_process_options, replace_file
 import credential_guard
 import skill_host
 
@@ -382,7 +382,7 @@ def _write(path, value):
             json.dump(value, stream, sort_keys=True)
             stream.flush()
             os.fsync(stream.fileno())
-        temporary.replace(path)
+        replace_file(temporary, path)
     finally:
         if created is not None and (temporary.exists() or temporary.is_symlink()):
             if _identity(_safe_stat(temporary)) != created:
@@ -462,7 +462,7 @@ def _bound_path(path, project, base):
         git = shutil.which("git")
         if not git:
             raise ValueError("Git tracking probe unavailable")
-        tracked = _run_command([git, "-C", str(project), "ls-files", "-z", "--", str(path)])
+        tracked = _run_command(git_command("-C", str(project), "ls-files", "-z", "--", str(path)))
         if tracked.returncode or tracked.stderr.strip() or tracked.stdout:
             raise ValueError("tracked or unverified Git files are protected")
     return location
@@ -1178,7 +1178,7 @@ def _write_deletion_plan(record_path, record, snapshot):
             stream.flush()
             os.fsync(stream.fileno())
         digest = artifacts._file_sha256(temporary)
-        temporary.replace(target)
+        replace_file(temporary, target)
         return {"schema_version": 1, "sha256": digest, "entries": len(snapshot["entries"]), "bytes": snapshot["bytes"]}
     finally:
         if created is not None and temporary.exists():
@@ -1930,13 +1930,13 @@ def retire_detached_worktree(project_root, worktree_path, *, discard_generated=F
     git = shutil.which("git")
     if not git:
         raise ValueError("Git executable unavailable")
-    branch_probe = _run_command([git, "-C", str(resolved_wt), "rev-parse", "--abbrev-ref", "HEAD"], timeout=_remaining(deadline))
+    branch_probe = _run_command(git_command("-C", str(resolved_wt), "rev-parse", "--abbrev-ref", "HEAD"), timeout=_remaining(deadline))
     if branch_probe.returncode != 0 or branch_probe.stdout.strip() != "HEAD":
         raise ValueError("attached named branch worktree is protected; land and remove through Git branch ownership")
     activity = probe_activity(resolved_wt, deadline=deadline)
     if not activity.get("safe"):
         return {"action": "pending", "path": str(resolved_wt), "reason": activity.get("reason", "active native consumer")}
-    status_probe = _run_command([git, "-C", str(resolved_wt), "status", "--porcelain"], timeout=_remaining(deadline))
+    status_probe = _run_command(git_command("-C", str(resolved_wt), "status", "--porcelain"), timeout=_remaining(deadline))
     if status_probe.returncode != 0:
         raise ValueError("unable to verify detached worktree status: " + status_probe.stderr.strip()[:200])
     dirty_lines = [line for line in status_probe.stdout.splitlines() if line.strip()]
@@ -1945,22 +1945,22 @@ def retire_detached_worktree(project_root, worktree_path, *, discard_generated=F
     if not apply:
         return {"action": "eligible", "path": str(resolved_wt), "detached": True, "dirty_count": len(dirty_lines)}
     if dirty_lines:
-        reset = _run_command([git, "-C", str(resolved_wt), "checkout", "--", "."], timeout=_remaining(deadline))
+        reset = _run_command(git_command("-C", str(resolved_wt), "checkout", "--", "."), timeout=_remaining(deadline))
         if reset.returncode != 0:
             raise ValueError("failed to reset detached worktree changes: " + reset.stderr.strip()[:200])
-        cleaned = _run_command([git, "-C", str(resolved_wt), "clean", "-fdx"], timeout=_remaining(deadline))
+        cleaned = _run_command(git_command("-C", str(resolved_wt), "clean", "-fdx"), timeout=_remaining(deadline))
         if cleaned.returncode != 0:
             raise ValueError("failed to clean detached worktree untracked files: " + cleaned.stderr.strip()[:200])
-        recheck = _run_command([git, "-C", str(resolved_wt), "status", "--porcelain"], timeout=_remaining(deadline))
+        recheck = _run_command(git_command("-C", str(resolved_wt), "status", "--porcelain"), timeout=_remaining(deadline))
         if recheck.returncode != 0 or recheck.stdout.strip():
             raise ValueError("detached worktree remained dirty after cleaning")
-    removed = _run_command([git, "-C", str(project), "worktree", "remove", str(resolved_wt)], timeout=_remaining(deadline))
+    removed = _run_command(git_command("-C", str(project), "worktree", "remove", str(resolved_wt)), timeout=_remaining(deadline))
     if removed.returncode != 0:
         raise ValueError("git worktree remove failed: " + removed.stderr.strip()[:200])
-    _run_command([git, "-C", str(project), "worktree", "prune"], timeout=_remaining(deadline))
+    _run_command(git_command("-C", str(project), "worktree", "prune"), timeout=_remaining(deadline))
     if resolved_wt.exists() or resolved_wt.is_symlink():
         raise ValueError("detached worktree absence readback failed")
-    listing = _run_command([git, "-C", str(project), "worktree", "list", "--porcelain"], timeout=_remaining(deadline))
+    listing = _run_command(git_command("-C", str(project), "worktree", "list", "--porcelain"), timeout=_remaining(deadline))
     if listing.returncode != 0:
         raise ValueError("git worktree list readback failed")
     registered = {Path(line.split(" ", 1)[1]).resolve(strict=False) for line in listing.stdout.splitlines() if line.startswith("worktree ")}
@@ -2000,7 +2000,7 @@ def audit_staged_files(project_root, *, max_bytes=DEFAULT_STAGED_MAX_BYTES, allo
     if not git:
         raise ValueError("Git executable unavailable")
     allowed = {str(item).replace("\\", "/").lstrip("./").lower() for item in allow_paths}
-    diff = _run_command([git, "--no-replace-objects", "-C", str(project), "diff", "--cached", "--name-status", "-z"], timeout=_remaining(deadline))
+    diff = _run_command(git_command("--no-replace-objects", "-C", str(project), "diff", "--cached", "--name-status", "-z"), timeout=_remaining(deadline))
     if diff.returncode != 0:
         raise ValueError("unable to read staged Git index: " + diff.stderr.strip()[:200])
     tokens = [tok for tok in diff.stdout.split("\0") if tok]
@@ -2037,7 +2037,7 @@ def audit_staged_files(project_root, *, max_bytes=DEFAULT_STAGED_MAX_BYTES, allo
         elif suffix in STAGED_FORBIDDEN_EXTENSIONS:
             reason = f"forbidden disposable review media or package extension ({suffix})"
         elif suffix in STAGED_OVERSIZED_ARCHIVE_EXTENSIONS:
-            probe = _run_command([git, "-C", str(project), "cat-file", "-s", f":{rel_path}"], timeout=_remaining(deadline))
+            probe = _run_command(git_command("-C", str(project), "cat-file", "-s", f":{rel_path}"), timeout=_remaining(deadline))
             if probe.returncode == 0 and probe.stdout.strip().isdigit():
                 size = int(probe.stdout.strip())
                 if size > max_bytes:

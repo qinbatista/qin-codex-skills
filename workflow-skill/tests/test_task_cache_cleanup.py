@@ -26,6 +26,7 @@ from test_project_cache_artifact_policy import ProjectCacheTestCase
 
 class TaskCacheCleanupTests(ProjectCacheTestCase):
     fixture_task_name = "cache-cleanup-tests"
+    short_fixture = True
 
     def setUp(self):
         self.owner = self.fixture_root.parent
@@ -557,10 +558,10 @@ sys.exit(int(sys.argv[2]))
         environment = {name: str(self.root) for name in ("LOCALAPPDATA", "XDG_STATE_HOME")}
         with mock.patch.object(Path, "home", return_value=self.root), mock.patch.dict(os.environ, environment):
             before = set(self.root.rglob("*"))
-            start = time.monotonic()
-            with mock.patch.object(sys, "argv", countdown), contextlib.redirect_stdout(io.StringIO()) as output:
+            with mock.patch.object(sys, "argv", countdown), mock.patch.object(cleanup.time, "sleep") as wait, \
+                    contextlib.redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(cleanup.main(), 0)
-            self.assertGreaterEqual(time.monotonic() - start, 0.1)
+            wait.assert_called_once_with(0.1)
             self.assertEqual(json.loads(output.getvalue()), {"status": "ready", "task_id": "current-chat", "delay_seconds": 0.1})
             stale_sweep = ["cleanup", "sweep", "--once-per-day", "--project-root", str(self.project), "--task-id", "current-chat", "--apply"]
             for command in (stale_sweep, ["cleanup", "daily-status"]):

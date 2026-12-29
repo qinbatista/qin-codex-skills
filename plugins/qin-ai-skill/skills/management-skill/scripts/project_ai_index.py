@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "project-memory-ski
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "workflow-skill" / "scripts"))
 from task_artifact_paths import project_artifact_directory, validate_task_directory
 import task_cache_cleanup
-from hidden_process import hidden_process_options
+from hidden_process import git_command, hidden_process_options, replace_file
 
 
 INDEX_DIRECTORY = "skills/ai-index"
@@ -556,7 +556,7 @@ def write_cache_control(target, content, expected):
         current = target.read_bytes() if target.exists() else None
         if current != expected:
             raise ValueError(f"cache index changed during refresh: {target.name}")
-        temporary.replace(target)
+        replace_file(temporary, target)
     finally:
         if identity is not None and temporary.exists():
             observed = temporary.lstat()
@@ -618,7 +618,7 @@ def read_git(root, *arguments):
         "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
     }}
     env.update(GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1")
-    command = ["git", "--no-optional-locks", "--no-replace-objects", "-c", "core.fsmonitor=false", *arguments]
+    command = git_command("--no-optional-locks", "--no-replace-objects", "-c", "core.fsmonitor=false", *arguments)
     try:
         result = subprocess.run(command, cwd=root, env=env, capture_output=True, timeout=15, **hidden_process_options())
     except subprocess.TimeoutExpired as error:

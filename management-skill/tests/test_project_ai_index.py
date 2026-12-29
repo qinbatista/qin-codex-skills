@@ -14,7 +14,7 @@ SPEC = importlib.util.spec_from_file_location("project_ai_index", SCRIPT)
 INDEX = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(INDEX)
 sys.path.insert(0, str(PROJECT / "code-skill" / "scripts"))
-from hidden_process import hidden_process_options
+from hidden_process import git_command, hidden_process_options
 sys.path.insert(0, str(PROJECT / "management-skill" / "tests"))
 from test_project_cache_artifact_policy import ProjectCacheTestCase
 
@@ -485,7 +485,7 @@ class ProjectAIIndexTests(ProjectCacheTestCase):
         manifest = self.indexed_feature()
 
         def git(*args):
-            command = ["git", "-c", "user.name=Index Test", "-c", "user.email=index@example.invalid", "-c", "commit.gpgsign=false", *args]
+            command = git_command("-c", "user.name=Index Test", "-c", "user.email=index@example.invalid", "-c", "commit.gpgsign=false", *args)
             return subprocess.run(command, cwd=self.project, check=True, text=True, capture_output=True, timeout=15, **hidden_process_options()).stdout.strip()
 
         git("init", "-q")
