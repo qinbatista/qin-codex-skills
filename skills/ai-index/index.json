@@ -490,6 +490,12 @@
               "cause": "The notice described the current checkout while the switch was only an attention entry.",
               "guard": "When the checkout sits on the primary branch in Team mode, the notice names the integration branch and the switch.",
               "check": "Inspect a main checkout beside a remote dev and expect the notice to start with dev and end with the switch."
+            },
+            {
+              "symptom": "A headless Antigravity run ends without an edit or a message.",
+              "cause": "The agent opened .git/config or .git/HEAD with its file tool. Headless mode refuses that read and ends the turn.",
+              "guard": "The entry and the guide tell agents to read Git state with the helper and git commands only.",
+              "check": "Replay each mode with agy -p and expect no denied_actions in the result event."
             }
           ]
         }

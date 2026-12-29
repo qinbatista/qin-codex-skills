@@ -40,6 +40,8 @@ It changes no branch or file. `--fetch` updates remote-tracking refs and reports
 
 The helper only reads Git. You decide whether project rules exist and whether the request asks for another mode.
 
+Read Git state with the helper and `git` commands such as `git config --get` and `git rev-parse`. Never open a file inside `.git` with a file tool. Some hosts refuse that read and end the whole task.
+
 ## Open with the branch notice
 
 Send two short lines in the user's language before the first edit of every task, above the [edit tree](../../task-analyze-skill/SKILL.md#announce-edit-paths).
@@ -52,7 +54,7 @@ Send two short lines in the user's language before the first edit of every task,
 1. The helper's `notice`: the branch the edit lands on, the worktree folder when linked, the upstream and the mode. `--language zh` prints it in Chinese.
 2. One emoji and a few words that say what this task changes.
 
-In any other language translate the mode name and the notes yourself. Keep branch and folder names unchanged. When the task needs a new branch, a worktree or a switch, name the planned one in the notice before you create or switch. Send the first line again whenever the branch, worktree or mode changes later. A read-only task sends the first line only. Right after the notice, list each leftover you found and how you will resolve it.
+In any other language translate the mode name and the notes yourself. Keep branch and folder names unchanged. When the task needs a new branch, a worktree or a switch, name the planned one in the notice before you create or switch. The helper reports only what exists, so write that line yourself in the same format and mark a new branch as not published yet. Send the first line again whenever the branch, worktree or mode changes later. A read-only task sends the first line only. Right after the notice, list each leftover you found and how you will resolve it. Add nothing when there is none.
 
 ## Resolve leftovers before new work
 
@@ -60,7 +62,7 @@ An earlier task that stopped midway is the only acceptable source of unclean sta
 
 | Finding | Do |
 | --- | --- |
-| `uncommitted` | Leave files that a running session is changing and name that owner. A live process in that checkout marks one, and so do files changed in the last few minutes. `idle_minutes` counts from the newest changed file. Verify finished work, then commit and push it. Remove generated junk and add its ignore rule. Ask about unfinished or unclear work |
+| `uncommitted` | Leave files that a running session is changing and name that owner. A live process in that checkout marks one, and so do files changed in the last 10 minutes when another session may be open. `idle_minutes` counts from the newest changed file. The helper's `commit` action is for finished work: verify it, then commit and push it. Remove generated junk and add its ignore rule. Ask about unfinished or unclear work and leave it untouched |
 | `unpushed` | Run the delivery checks and push now |
 | `operation` | [Finish or abort](../SKILL.md#resolve-integration-conflicts) the stopped rebase, merge or cherry-pick |
 | `merged-branch`, `merged-worktree`, `stale-worktree`, `stale-tracking` | Delete it. Confirm no session uses the worktree. Remove the worktree, local branch, remote copy and tracking ref, then read back their absence |
@@ -98,7 +100,7 @@ Use it when `dev` exists beside `main`, or the user says several people share th
 
 Use it when the user wants to try, test or keep developing a feature apart from the main line, or when the session already runs in a feature worktree. Typical requests are “I want to test this idea” and “build the new feature and keep debugging it”.
 
-1. Use the worktree the user or the host already opened. Otherwise create one at the freshly fetched base under [branch ownership](../SKILL.md#git-branch-ownership). The base is `main`, or `dev` in Team mode. Name the branch after the feature, such as `feature/boss-fight`. Use the host's worktree tool, or a sibling folder outside tracked files.
+1. Use the worktree the user or the host already opened. Otherwise create one at the freshly fetched base under [branch ownership](../SKILL.md#git-branch-ownership). The base is `main`, or `dev` in Team mode. Name the branch after the feature, such as `feature/boss-fight`. Use the host's worktree tool when it opens worktrees of this repository. Otherwise use a sibling folder named `<repository>-<feature>`, such as `game-boss-fight`.
 2. Tell the user the feature branch, its folder and its base, and that the base stays unchanged until they say the feature is ready. Then start.
 3. Commit and push every unit to the feature branch. Set its upstream on the first push with `git push -u <remote> <feature>`.
 4. Keep it current. At each start and resume, before each push and whenever the base moves, fetch the base. When `behind_base` is above zero, rebase the feature onto the fetched tip with the [linear update](../SKILL.md#linear-local-updates) rebase command and rerun the affected check.
@@ -128,7 +130,7 @@ A task is finished only when Git is clean. Before reporting completion:
 
 1. Run the helper with `--fetch --require-clean`.
 2. Resolve every remaining leftover. For one that must stay, report its exact ref or path, its owner and the reason.
-3. Close with one line that names the branch, the verified remote commit and the clean state. When something must stay, replace the clean mark with `⏳` and that item.
+3. Close with one line that names the branch, the verified remote commit and the clean state. When something must stay, replace the clean mark with `⏳` and that item. The helper still exits 1 for an item that waits for the user's answer. That exit is expected and the `⏳` line reports it.
 
 ```text
 ✅ main → origin/main @ 1a2b3c4 · 🧹 clean

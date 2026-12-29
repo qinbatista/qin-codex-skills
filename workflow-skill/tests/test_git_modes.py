@@ -196,10 +196,11 @@ class GitModeTests(ProjectCacheTestCase):
         workflow = (ROOT / "workflow-skill/SKILL.md").read_text(encoding="utf-8")
         guide = REFERENCE.read_text(encoding="utf-8")
         self.assertIn("\n## Git working modes\n", workflow)
-        for required in ("scripts/git_mode.py inspect --repo ROOT", "references/git-modes.md", "--require-clean", "📘 Project rule", "Never create a merge commit"):
+        for required in ("scripts/git_mode.py inspect --repo ROOT", "references/git-modes.md", "--require-clean", "📘 Project rule", "Never create a merge commit", "Never open files inside `.git`"):
             self.assertIn(required, workflow)
         for heading in ("Project rules come first", "Open with the branch notice", "Resolve leftovers before new work", "Fast mode", "Team mode", "Worktree mode", "Combine modes", "Finish clean"):
             self.assertIn(f"\n## {heading}\n", guide)
+        self.assertIn("Never open a file inside `.git` with a file tool", guide)
         for label in ("⚡ Fast", "👥 Team", "🧪 Worktree"):
             self.assertIn(label, workflow)
             self.assertIn(label, HELPER.read_text(encoding="utf-8"))
