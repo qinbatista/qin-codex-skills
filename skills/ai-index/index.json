@@ -128,7 +128,14 @@
           "file": "workflow-skill/scripts/task_cache_cleanup.py",
           "symbol": "_lsof_preflight",
           "anchor": "def _lsof_preflight(ps, *, deadline=None):",
-          "summary": "Use bounded Darwin metadata to suppress kernel-stuck lsof; ignore unrelated process states and keep unknown observer states pending."
+          "summary": "Recheck macOS lsof exit and kernel wait states within one deadline. Keep unverified observers pending."
+        },
+        {
+          "id": "cache-observer-exit-test",
+          "file": "workflow-skill/tests/test_task_cache_cleanup.py",
+          "symbol": "TaskCacheCleanupTests.test_lsof_preflight_rechecks_exiting_observers_within_budget",
+          "anchor": "def test_lsof_preflight_rechecks_exiting_observers_within_budget(self):",
+          "summary": "Verify a fresh process list clears transient exits and a persistent unknown observer blocks cleanup."
         },
         {
           "id": "cache-checkpoint-record",
@@ -334,7 +341,10 @@
           "steps": [
             "cache-producer-scope",
             "artifact-allocation",
-            "cache-project-checkpoint"
+            "cache-project-checkpoint",
+            "cache-consumer-probe",
+            "cache-lsof-preflight",
+            "cache-observer-exit-test"
           ],
           "result": "The owner releases its own run after handoff.",
           "verify": "Check payload and registration absence and retain a borrowed run.",
@@ -344,6 +354,12 @@
               "cause": "The command mistakes a borrowed run for a new allocation.",
               "guard": "Keep the original owner and pass the borrowed root.",
               "check": "Exercise success and failure with a borrowed directory."
+            },
+            {
+              "symptom": "Concurrent release tests leave a cleanup pending when an lsof process exits.",
+              "cause": "A single macOS process list can report ? or ?E for an exiting observer.",
+              "guard": "Recheck metadata within the existing deadline. Require a clear preflight before probing handles.",
+              "check": "Test both a cleared observer and a persistent unknown state with a bounded clock."
             }
           ]
         },
@@ -1263,6 +1279,13 @@
           "summary": "Open the real index with its startup dependencies on the oldest launcher."
         },
         {
+          "id": "install-host-selection",
+          "file": "management-skill/scripts/install_skill_pack.py",
+          "symbol": "detect_host",
+          "anchor": "def detect_host(environ=None):",
+          "summary": "After --host, use the explicit environment setting, script home, host marker and Codex fallback in order."
+        },
+        {
           "id": "install-host-layout",
           "file": "management-skill/scripts/install_skill_pack.py",
           "symbol": "layout_files",
@@ -1296,6 +1319,34 @@
           "symbol": "SkillPackUpdateTests.test_installer_command_places_the_same_pack_for_each_host",
           "anchor": "def test_installer_command_places_the_same_pack_for_each_host(self):",
           "summary": "Install and uninstall the same package for each host in an isolated home and compare it with the release."
+        },
+        {
+          "id": "install-host-isolation-test",
+          "file": "management-skill/tests/test_skill_pack_update.py",
+          "symbol": "SkillPackUpdateTests.test_installed_claude_command_keeps_codex_and_honors_explicit_targets",
+          "anchor": "def test_installed_claude_command_keeps_codex_and_honors_explicit_targets(self):",
+          "summary": "Verify the Codex bytes after updating and removing a second installation in a custom Claude home."
+        },
+        {
+          "id": "installed-entry-test",
+          "file": "management-skill/tests/test_project_cache_artifact_policy.py",
+          "symbol": "ProjectCacheArtifactPolicyTests.test_installed_skill_entries_have_the_same_external_contract",
+          "anchor": "def test_installed_skill_entries_have_the_same_external_contract(self):",
+          "summary": "Compare the selected host's installed Skill entries with the source when VERIFY_INSTALLED_GLOBAL_SKILLS=1."
+        },
+        {
+          "id": "publisher-host-fixture",
+          "file": "management-skill/tests/test_sync_global_skills_readme.py",
+          "symbol": "SyncGlobalSkillsReadmeTest.setUp",
+          "anchor": "def setUp(self):",
+          "summary": "Limit Codex location overrides to the publisher fixture."
+        },
+        {
+          "id": "gate-host-discovery-test",
+          "file": "management-skill/tests/test_global_skill_regression_gate.py",
+          "symbol": "GlobalSkillRegressionGateTests.test_discovery_preserves_the_selected_host",
+          "anchor": "def test_discovery_preserves_the_selected_host(self):",
+          "summary": "Discover the management suite in fresh processes and read back each selected host."
         },
         {
           "id": "gate-each-host",
@@ -1423,17 +1474,42 @@
           "id": "host-install",
           "action": "Install, update or remove the pack for Codex, Claude Code or Gemini.",
           "steps": [
+            "install-host-selection",
             "fetch-skill-pack",
             "install-host-layout",
             "install-skill-pack-group",
             "install-host-registry",
             "update-host-inventory",
             "host-install-test",
+            "install-host-isolation-test",
+            "installed-entry-test",
+            "publisher-host-fixture",
             "gate-each-host",
+            "gate-host-discovery-test",
             "gate-each-host-test"
           ],
           "result": "The same Skill bytes load from the host's own root, and a later update keeps that layout.",
-          "verify": "Install for each host in an isolated home, compare the inventory with the release, then uninstall and read the registry back. Run the release gate's unit checks as each host."
+          "verify": "Install for each host in an isolated home, compare the inventory with the release, then uninstall and read the registry back. Run the release gate's unit checks as each host.",
+          "pitfalls": [
+            {
+              "symptom": "The Claude installer can update or remove the Codex group.",
+              "cause": "The standalone installer skipped its script home before consulting host markers and the fallback.",
+              "guard": "Keep installer selection aligned with skill_host.current_host and honor explicit targets first.",
+              "check": "Update from Claude with a conflicting marker, then uninstall with no marker. Verify the Codex inventory after each command."
+            },
+            {
+              "symptom": "Installed entry checks miss grouped edits or report a missing loose Skill.",
+              "cause": "The optional check always read loose Codex entries.",
+              "guard": "Select the host root and use its grouped layout when the pack manifest exists.",
+              "check": "Match eight grouped entries, change one beside a matching loose copy and verify failure. Then remove the group and verify the loose install."
+            },
+            {
+              "symptom": "Every Management run tests Codex despite separate host settings.",
+              "cause": "Test imports replaced the process-wide host during discovery.",
+              "guard": "Scope host-specific environment overrides to their own fixtures.",
+              "check": "Discover all test modules under Claude and Gemini and verify the host remains unchanged."
+            }
+          ]
         }
       ]
     },

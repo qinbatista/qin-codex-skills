@@ -878,31 +878,33 @@ def _lsof_preflight(ps, *, deadline=None):
     if sys.platform != "darwin":
         return None
     pending = {"safe": False, "pending": True}
-    # When a budget deadline is provided, allow brief (<2.5s) kernel U-state
-    # flickers from concurrent healthy lsof processes to clear before declaring
-    # an uninterruptible hang.
+    # Share one retry budget across kernel waits and observers caught during exit.
     retry_until = min(deadline - 0.5, time.monotonic() + 2.5) if deadline is not None else 0.0
     while True:
         observed = _run_command([ps, "-axo", "pid=,state=,comm="], timeout=_remaining(deadline))
         if observed.returncode or observed.stderr.strip() or not observed.stdout.strip():
             return {**pending, "reason": "lsof preflight process inventory unavailable"}
         blocked = []
+        exiting = []
         for line in observed.stdout.splitlines():
             fields = line.strip().split(None, 2)
             if len(fields) != 3 or not fields[0].isdigit():
                 return {**pending, "reason": "lsof preflight process inventory malformed"}
             observer = Path(fields[2]).name in {"lsof", "(lsof)"}
-            # This preflight only classifies lsof observers. Darwin may show ? or
-            # ?E for unrelated exiting processes; the native handle probe follows.
             if not observer:
+                continue
+            if fields[1] in {"?", "?E"}:
+                exiting.append(fields[0])
                 continue
             if not re.fullmatch(r"[A-Z][A-Za-z+<>-]*", fields[1]):
                 return {**pending, "reason": "lsof preflight observer state unverified", "native_pids": [fields[0]]}
             if fields[1].startswith("U"):
                 blocked.append(fields[0])
-        if not blocked:
+        if not blocked and not exiting:
             return None
         if deadline is None or time.monotonic() >= retry_until:
+            if exiting:
+                return {**pending, "reason": "lsof preflight observer state unverified", "native_pids": exiting[:16]}
             return {**pending, "reason": "lsof remains in an uninterruptible kernel wait; new observer launch suppressed",
                     "native_pids": blocked[:16], "native_pid_count": len(blocked)}
         time.sleep(min(0.4, max(0.05, retry_until - time.monotonic())))

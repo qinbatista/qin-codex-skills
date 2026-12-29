@@ -18,12 +18,12 @@ from unittest import mock
 from test_project_cache_artifact_policy import ProjectCacheTestCase
 
 
-# These cases pin the Codex row; code-skill/tests/test_skill_host.py covers the other hosts.
-os.environ["QIN_SKILL_HOST"] = "codex"
 MODULE_PATH = Path(__file__).resolve().parents[1] / "scripts" / "sync_global_skills.py"
 MODULE_SPEC = importlib.util.spec_from_file_location("sync_global_skills", MODULE_PATH)
 sync_global_skills = importlib.util.module_from_spec(MODULE_SPEC)
-MODULE_SPEC.loader.exec_module(sync_global_skills)
+# Only the publisher fixture uses Codex locations. Keep discovery on the selected host.
+with mock.patch.dict(os.environ, {"QIN_SKILL_HOST": "codex"}):
+    MODULE_SPEC.loader.exec_module(sync_global_skills)
 PACK_SPEC = importlib.util.spec_from_file_location("install_skill_pack", MODULE_PATH.with_name("install_skill_pack.py"))
 install_skill_pack = importlib.util.module_from_spec(PACK_SPEC)
 PACK_SPEC.loader.exec_module(install_skill_pack)
@@ -98,7 +98,7 @@ class SyncGlobalSkillsReadmeTest(ProjectCacheTestCase):
         self.codex_sandbox = tempfile.TemporaryDirectory(prefix="t-")
         self.addCleanup(self.codex_sandbox.cleanup)
         self.codex_root = Path(self.codex_sandbox.name) / "custom-codex-home"
-        codex_environment = mock.patch.dict(sync_global_skills.os.environ, {"CODEX_HOME": str(self.codex_root)})
+        codex_environment = mock.patch.dict(sync_global_skills.os.environ, {"CODEX_HOME": str(self.codex_root), "QIN_SKILL_HOST": "codex"})
         codex_environment.start()
         self.addCleanup(codex_environment.stop)
         self.release_gate_patcher = mock.patch.object(sync_global_skills, "run_release_gate")

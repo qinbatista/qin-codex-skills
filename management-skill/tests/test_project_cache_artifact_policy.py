@@ -434,11 +434,14 @@ class ProjectCacheArtifactPolicyTests(unittest.TestCase):
         "installed Skill policy is checked after deployment; user AGENTS is preserved",
     )
     def test_installed_skill_entries_have_the_same_external_contract(self):
-        installed_root = Path.home() / ".agents" / "skills"
+        installed_root = SYNC.skill_host.user_skills_root()
+        group = installed_root / "qin-codex-skills"
+        if (group / "plugin.json").is_file():
+            installed_root = group / "skills" if SYNC.host_row()["pack_layout"] == "plugin" else group
         for skill in PRIMARY_SKILLS:
-            expected = (SKILLS_ROOT / skill / "SKILL.md").read_bytes()
-            actual = (installed_root / skill / "SKILL.md").read_bytes()
             with self.subTest(skill=skill):
+                expected = (SKILLS_ROOT / skill / "SKILL.md").read_bytes()
+                actual = (installed_root / skill / "SKILL.md").read_bytes()
                 self.assertEqual(actual, expected)
 
     def test_resource_cleanup_is_exact_and_preserves_review_recovery_and_other_tasks(self):

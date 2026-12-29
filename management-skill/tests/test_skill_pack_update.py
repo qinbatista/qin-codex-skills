@@ -192,6 +192,44 @@ class SkillPackUpdateTests(ProjectCacheTestCase):
                 self.assertEqual([path.name for path in installed.iterdir()], ["Cache"])
                 self.assertEqual(json.loads(registry.read_bytes())["entries"] if registry.exists() else None, [] if host == "gemini" else None)
 
+    def test_installed_claude_command_keeps_codex_and_honors_explicit_targets(self):
+        home = self.fixture_root / "home"
+        claude_home = home / "custom Claude"
+        installer = updates.installer
+        env = {"QIN_SKILL_HOST": "codex", "CLAUDE_CONFIG_DIR": str(claude_home), "CODEX_HOME": "", "GEMINI_CLI": "1", "CLAUDECODE": ""}
+        with mock.patch.object(Path, "home", return_value=home), mock.patch.dict(os.environ, env), mock.patch("builtins.print"), \
+                mock.patch.object(installer, "fetch_pack", side_effect=lambda pack: self.archive()):
+            for host in ("codex", "claude"):
+                with mock.patch.object(sys, "argv", ["installer", "install", updates.PACK, "--host", host]):
+                    installer.main()
+            codex = installer.skills_root("codex") / updates.PACK
+            claude = installer.skills_root("claude") / updates.PACK
+            original = self.release()
+            script = claude / "skills" / "management-skill" / "scripts" / "install_skill_pack.py"
+            with mock.patch.object(installer, "__file__", str(script)):
+                self.assertEqual(installer.detect_host(), "codex")
+                os.environ["QIN_SKILL_HOST"] = ""
+                self.files["code-skill/SKILL.md"] = b"new version"
+                with mock.patch.object(sys, "argv", [str(script), "update", updates.PACK]):
+                    installer.main()
+                self.assertEqual(updates.inventory(claude), self.release())
+                self.assertEqual(updates.inventory(codex), original)
+                os.environ["GEMINI_CLI"] = ""
+                with mock.patch.object(sys, "argv", [str(script), "uninstall", updates.PACK]):
+                    installer.main()
+            self.assertEqual(updates.inventory(codex), original)
+            self.assertEqual(list(claude.iterdir()), [claude / "Cache"])
+
+    def test_linked_installer_selects_the_invoking_home(self):
+        link = self.fixture_root / "claude" / "installer.py"
+        link.parent.mkdir()
+        try:
+            link.symlink_to(updates.installer.__file__)
+        except OSError as error:
+            self.skipTest(str(error))
+        with mock.patch.object(updates.installer, "__file__", str(link)):
+            self.assertEqual(updates.installer.detect_host({"CLAUDE_CONFIG_DIR": str(link.parent)}), "claude")
+
     def test_incomplete_tree_is_rejected_before_download(self):
         manifest = {"tree": [{"type": "blob", "path": f"plugins/{updates.PACK}/plugin.json", "sha": "0" * 40}]}
         for truncated in (True, False):

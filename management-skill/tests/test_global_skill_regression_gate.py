@@ -10,8 +10,6 @@ from pathlib import Path
 from unittest import mock
 
 
-# These cases pin the Codex row; code-skill/tests/test_skill_host.py covers the other hosts.
-os.environ["QIN_SKILL_HOST"] = "codex"
 MODULE_PATH = Path(__file__).resolve().parents[1] / "scripts" / "global_skill_regression_gate.py"
 MODULE_SPEC = importlib.util.spec_from_file_location("global_skill_regression_gate", MODULE_PATH)
 GATE = importlib.util.module_from_spec(MODULE_SPEC)
@@ -25,7 +23,25 @@ class GlobalSkillRegressionGateTests(unittest.TestCase):
         argv = ["global_skill_regression_gate.py", "check", "--mode", "source"]
         with mock.patch.object(GATE.sys, "argv", argv), mock.patch.object(GATE, "run_gate", return_value=report) as runner, mock.patch.object(GATE, "write_report"), mock.patch.object(GATE, "append_history"), mock.patch("builtins.print"):
             self.assertEqual(GATE.main(), 0)
-        runner.assert_called_once_with(Path.cwd().resolve(), (Path.home() / ".agents" / "skills").resolve(), "source")
+        runner.assert_called_once_with(Path.cwd().resolve(), GATE.skill_host.user_skills_root().resolve(), "source")
+
+    def test_discovery_preserves_the_selected_host(self):
+        probe = """
+import os, sys, unittest
+loader = unittest.TestLoader()
+suite = loader.discover(sys.argv[1])
+if loader.errors or not suite.countTestCases():
+    raise RuntimeError(loader.errors)
+print(os.environ["QIN_SKILL_HOST"])
+"""
+        for host in ("claude", "gemini"):
+            result = subprocess.run(
+                [sys.executable, "-B", "-c", probe, str(MODULE_PATH.parents[1] / "tests")],
+                env=dict(os.environ, QIN_SKILL_HOST=host), capture_output=True, text=True, timeout=30,
+                **GATE.hidden_process_options(),
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), host)
 
     def test_cli_defaults_reports_to_the_configured_task_cache(self):
         report = {"status": "pass", "summary": {}}
@@ -131,7 +147,7 @@ class GlobalSkillRegressionGateTests(unittest.TestCase):
         def execute(command, **kwargs):
             if command != ["test"]:
                 return native_run(command, **kwargs)
-            seen.append(kwargs["env"]["QIN_SKILL_HOST"])
+            seen.append(kwargs["env"].get("QIN_SKILL_HOST"))
             failed = seen[-1] == broken
             return subprocess.CompletedProcess(command, int(failed), stdout="", stderr="Ran 2 tests\n" + ("FAILED\n" if failed else "OK\n"))
         with mock.patch.object(GATE, "verify_cache_git"), mock.patch.object(GATE.subprocess, "run", side_effect=execute):
@@ -145,7 +161,7 @@ class GlobalSkillRegressionGateTests(unittest.TestCase):
             self.assertEqual((failed["status"], failed["host"], seen), ("fail", "claude", ["codex", "claude"]))
             seen.clear()
             GATE.run_check(check, "deployed", PROJECT_ROOT, PROJECT_ROOT, roots, [])
-            self.assertEqual(seen, ["codex"])
+            self.assertEqual(seen, [os.environ.get("QIN_SKILL_HOST")])
 
     def test_attestation_rejects_a_stale_watched_file(self):
         with tempfile.TemporaryDirectory() as temp_dir:

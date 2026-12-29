@@ -44,27 +44,33 @@ CLAUDE_MANIFEST = PurePosixPath(".claude-plugin", "plugin.json")
 
 
 def detect_host(environ=None):
-    """An explicit setting wins. Otherwise a host marker selects its row, and Codex is the default."""
+    """Match skill_host.current_host: explicit setting, script home, marker, then Codex."""
     environment = os.environ if environ is None else environ
     explicit = str(environment.get(HOST_ENVIRONMENT) or "").strip().lower()
     if explicit:
         if explicit not in HOSTS:
             raise ValueError(f"Unknown Skill host: {explicit}. Use one of: {', '.join(HOSTS)}")
         return explicit
+    if script := globals().get("__file__"):
+        location = Path(script).expanduser().absolute()
+        for name in HOSTS:
+            home = host_home(name, environment, lexical=True)
+            if location == home or home in location.parents:
+                return name
     for name, row in HOSTS.items():
         if row["marker"] and str(environment.get(row["marker"]) or "").strip() not in {"", "0"}:
             return name
     return "codex"
 
 
-def host_home(host, environ=None):
+def host_home(host, environ=None, *, lexical=False):
     environment = os.environ if environ is None else environ
     variable, holds_parent, directory = HOSTS[host]["home"]
     configured = str(environment.get(variable) or "").strip()
-    if not configured:
-        return Path.home().resolve() / directory
-    base = Path(configured).expanduser().resolve()
-    return base / directory if holds_parent else base
+    base = Path(configured).expanduser() if configured else Path.home()
+    # Match the path used for invocation. Keep physical roots for all filesystem operations.
+    base = base.absolute() if lexical else base.resolve()
+    return base / directory if not configured or holds_parent else base
 
 
 def skills_root(host, environ=None):

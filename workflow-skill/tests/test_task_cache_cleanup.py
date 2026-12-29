@@ -1344,6 +1344,25 @@ sys.exit(int(sys.argv[2]))
             self.assertIsNone(cleanup._lsof_preflight("ps"))
             native.assert_not_called()
 
+    def test_lsof_preflight_rechecks_exiting_observers_within_budget(self):
+        exiting = subprocess.CompletedProcess([], 0, "4 ?E (lsof)\n", "")
+        cleared = subprocess.CompletedProcess([], 0, "1 Ss /sbin/launchd\n", "")
+        with mock.patch.object(cleanup.sys, "platform", "darwin"), mock.patch.object(cleanup, "_run_command") as native, \
+                mock.patch.object(cleanup.time, "sleep") as pause:
+            native.side_effect = [exiting, cleared]
+            self.assertIsNone(cleanup._lsof_preflight("ps", deadline=time.monotonic() + 3))
+            pause.assert_called_once()
+            self.assertEqual(native.call_count, 2)
+            native.side_effect = [exiting, exiting]
+            with mock.patch.object(cleanup.time, "monotonic", return_value=10) as clock:
+                pause.side_effect = lambda _: setattr(clock, "return_value", 12.5)
+                result = cleanup._lsof_preflight("ps", deadline=13)
+            self.assertTrue(result["pending"])
+            self.assertEqual(result["native_pids"], ["4"])
+            self.assertEqual(native.call_count, 4)
+            for call in native.call_args_list:
+                self.assertEqual(call.args[0], ["ps", "-axo", "pid=,state=,comm="])
+
     def test_lsof_preflight_suppresses_new_observer_before_handle_inventory(self):
         run = self.run_root()
         with mock.patch.object(cleanup.sys, "platform", "darwin"), mock.patch.object(cleanup.shutil, "which", side_effect=lambda name: name), mock.patch.object(cleanup, "_run_command", return_value=subprocess.CompletedProcess([], 0, "7 U /usr/sbin/lsof\n", "")) as native:
