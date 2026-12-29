@@ -1,5 +1,7 @@
 # Project testing and release
 
+Use [edit-path replays](../../../.agents/skills/testing-skill/references/edit-paths.md) alongside the registered prompt contract. Inspect the first actual write and the preceding user message.
+
 The grouped update suite exercises the [cross-host release sequence](../../../management-skill/references/skill-pack-updates.md#verify-and-sync-a-skill-change). Only the source candidate includes the native marketplace. Both candidates load real Skill files.
 
 [Credential checks](../../../workflow-skill/tests/test_credential_guard.py) exercise staged blobs, outgoing history, templates and redaction. Run the affected tests for all three host selections. Distinguish settings-based tests from live host sessions.

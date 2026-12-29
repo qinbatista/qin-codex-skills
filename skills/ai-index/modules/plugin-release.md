@@ -2,7 +2,7 @@
 
 Before publication, compare the complete native payload to the eight source Skills with [the prepared package case](../../../management-skill/tests/test_skill_pack_update.py). After publication, follow the [same-commit sync](../../../management-skill/references/skill-pack-updates.md#verify-and-sync-a-skill-change).
 
-Verify the [credential guard](../../../code-skill/scripts/credential_guard.py), its reference and all eight default entry rules in both package layouts. Check global routing separately from package installation.
+Verify the [credential guard](../../../code-skill/scripts/credential_guard.py), its reference and all eight default entry rules in both package layouts. Verify the [edit notice](../../../task-analyze-skill/SKILL.md#announce-edit-paths) in both layouts. Check global routing separately from package installation.
 
 The Code Skill ships both folders of the [project agent template](../../../code-skill/references/project-agent.md). Check transport, instructions and step prompts in the native package and grouped installation.
 

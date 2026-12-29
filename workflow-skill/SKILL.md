@@ -9,6 +9,8 @@ Grouped installs run `python3 -IB "../management-skill/scripts/skill_pack_update
 
 Before every change on Codex, Claude Code or Gemini, apply the [host switch](../code-skill/references/skill-host-switch.md#change-every-host-together) and [credential rules](../code-skill/references/credentials.md).
 
+Before writing project files, [show the edit tree](../task-analyze-skill/SKILL.md#announce-edit-paths). Confirm the notice covers each path and action before making that change. If the plan changes, show only the revised branches first. Keep temporary cleanup planning separate.
+
 Before editing any Git repository, check [branch ownership](#git-branch-ownership). An edit request includes [immediate commit and push](#immediate-commit-and-push) even when the user never mentions Git. Use [linear updates](#linear-local-updates) for integration, including merge requests.
 
 Before implementation or payload writes, make the [unit cleanup plan](references/project-cache-artifact-policy.md#plan-before-producing-files). Record purpose, deletion set, final destinations and any exact retained inputs with consumers and end conditions. Default to releasing all scratch. Avoid shared pools, convenience backups and speculative copies. Keep source, deliverables and native runtime or assets with their owners. Apply the [project Cache artifact policy](references/project-cache-artifact-policy.md) before writes.

@@ -2,7 +2,7 @@
 
 Apply the current project's startup and source-owner rules first. Select by the requested work and actual project context. Open the matched installed `SKILL.md` before the corresponding work, including when the user does not name a Skill. A Skill name or description alone does not load its workflow.
 
-Before **every change**, including configuration, documentation and generated files, apply the [three-host check](../../code-skill/references/skill-host-switch.md#change-every-host-together) and [credential rules](../../code-skill/references/credentials.md). Keep all keys in a private, ignored `.env`. Open Code for credential use on any platform and Workflow before staging, committing or pushing. This applies without an explicit Skill request.
+Before **every change**, including configuration, documentation and generated files, [show the user the edit tree](../SKILL.md#announce-edit-paths) with clickable paths and action emojis. Apply the [three-host check](../../code-skill/references/skill-host-switch.md#change-every-host-together) and [credential rules](../../code-skill/references/credentials.md). Keep all keys in a private, ignored `.env`. Open Code for credential use on any platform and Workflow before staging, committing or pushing. This applies without an explicit Skill request.
 
 Follow the links relative to this guide so the Skills come from the same installation. For explicit invocation, use the name Codex lists, such as `$code-skill` for the grouped install or `$qin-ai-skill:code-skill` for the plugin. Claude Code lists `/qin-ai-skill:code-skill`. On Gemini, name the Skill in the request. If an optional pack is absent, report that entry as unavailable and use the applicable project workflow.
 

@@ -1,6 +1,6 @@
 ---
 name: task-analyze-skill
-description: "Scope, resume and close project tasks. Identify the requested outcome, constraints and acceptance evidence, then carry authorized actions through delivery. Own chat naming and final Skill and memory reporting."
+description: "Scope, resume and close project tasks. Show a linked folder tree with action emojis before every project edit. Identify the requested outcome, constraints and acceptance evidence, then carry authorized actions through delivery. Own chat naming and final Skill and memory reporting."
 ---
 
 # Task Analyze
@@ -23,7 +23,7 @@ For an existing index, follow [feature maintenance](../management-skill/referenc
 
 Distinguish a question, a review and a requested change. “Is this feasible?” calls for an assessment. “If it is feasible, implement it” includes the change and verification. Before a [handoff](../workflow-skill/references/work-handoffs.md#define-one-assignment), carry forward the user's exclusions and identify the observation that would prove each requested result.
 
-State the concrete final result, what will prove it, and any required delivery before detailed execution. Say whether it is feasible given the known prerequisites. Include steps, qualitative difficulty, known models and real dependencies. Use one sentence for simple tasks. Name each parallel branch and where it joins. Say "inherited" or "model ID not exposed" when appropriate.
+State the concrete final result, what will prove it, and any required delivery before detailed execution. Say whether it is feasible given the known prerequisites. Include steps, qualitative difficulty, known models and real dependencies. Keep simple briefs to one sentence. For changes, [announce edit paths](#announce-edit-paths) in the opening update before writing. Name each parallel branch and where it joins. Say "inherited" or "model ID not exposed" when appropriate.
 
 For repeatable work, choose a [local check](../optimization-skill/SKILL.md#run-repeatable-work-locally) with fixed inputs and an observable pass condition. For open-ended work, use the requested quality criteria and any stated time or cost limit.
 
@@ -32,6 +32,25 @@ An action request authorizes its necessary in-scope steps. Carry out every techn
 After a failure, diagnose the cause, repair it within scope, and retry the affected step or use another authorized approach. Use [Workflow's ready-work policy](../workflow-skill/SKILL.md#keep-work-moving) for external dependencies. Take the next useful action after failed attempts, unverified outcomes and expired check budgets. Share verified milestones and material changes. Never use an interim update to list unfinished work or hand back a step you can perform.
 
 Before ending, check every requested outcome against actual evidence, including verification and delivery. Continue on every unmet requirement that still has a viable authorized path. End after verified completion, a user stop, or when relevant attempts or authoritative evidence show no further useful authorized work. Lead with verified results. State a blocker's exact cause and minimum external change needed. Keep the acceptance criteria unless the user changes them. Report only supported results.
+
+## Announce edit paths
+
+For every project update, including a one-file fix, documentation, assets, configuration and generated deliverables, send a user-visible folder tree in the user's language **before the first edit**. Inspect paths read-only first. Announce the plan before creating, changing, moving, renaming or deleting project content, including through a generator or a delegated writer. Skip the tree for read-only requests.
+
+1. Start with the user's explicit path, then the project's path rules in its instructions, index, configuration or path map. A bare filename specifies only a name. “Standalone” describes the file's role. Neither selects the project root.
+2. When the directory is unspecified, search the actual source tree for the feature and comparable files before selecting a path. A root listing or missing guide is insufficient. Reuse the existing module that owns the behavior. Follow its siblings' names and layout. Choose a small new subfolder only when the responsibility needs its own home. Use the root only for root-owned work. Name the local precedent in one short phrase. For example, place a new billing tax file beside the invoice files. Keep disposable Cache and tool paths out of the tree.
+3. Put clickable links to the project root and affected files or folders above the tree. Use each real absolute path as the link target. For a new path, link the nearest existing parent and show the planned child in the tree. Where links are unavailable, print copyable paths.
+4. Show the tree directly in chat in a fenced text block. Use 📦 for the root and 📂 for grouping. Show only affected branches. For each file or cohesive group, pair an emoji with a short action and purpose. Make it clear what to create, edit, move or delete. Use ➕ Add, ✏️ Edit, 🗑️ Delete, ➡️ Move, 🏷️ Rename and 🔄 Regenerate. Show both paths with → for moves and renames. Keep every deletion explicit. Use 🧪 for checks, alongside the file action when editing tests.
+
+```text
+📦 shop/
+├─ 📂 orders/
+│  ├─ ✏️ Edit invoice.py — apply the rounding rule
+│  └─ ➕ Add totals.py — share the calculation
+└─ 🧪 ✏️ Edit tests/test_invoice.py — cover half cents
+```
+
+Keep a small change to a link and a compact tree. Proceed without waiting for approval when authorized. On resume, confirm the plan still applies. Before touching a new destination or changing an action, show the affected branch again with the reason. A plan grants no additional authority.
 
 ## Mandatory visible Skill reporting
 

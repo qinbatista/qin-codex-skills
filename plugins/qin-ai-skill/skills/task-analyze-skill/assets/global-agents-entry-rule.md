@@ -3,7 +3,7 @@ This template is written only by the explicit `install-global-agents` command; d
 # Task Lifecycle
 
 <!-- qin-ai-skill routing -->
-Before every change, even without a Skill request, follow the project rules and read `task-analyze-skill/references/global-skill-routing.md` from the installed Qin AI Skill. Open the matching entries. Check the impact on Codex, Claude Code and Gemini. For shared Skill changes run affected tests under all three host settings.
+Before every change, even without a Skill request, follow the project rules and read `task-analyze-skill/references/global-skill-routing.md` from the installed Qin AI Skill. Open the matching entries. Before the first project edit, show the user a linked folder tree with action emojis following `task-analyze-skill/SKILL.md#announce-edit-paths`. Check the impact on Codex, Claude Code and Gemini. For shared Skill changes run affected tests under all three host settings.
 On every platform keep all keys and credentials in a private, ignored `.env` and read named variables at runtime. Never put values in code, generated clients, logs, Git or deliverables. Apply the credential rules before writing. Require the staged credential audit before every commit and scan every outgoing commit before pushing. Stop on findings or incomplete checks.
 <!-- /qin-ai-skill routing -->
 
@@ -28,7 +28,7 @@ Mandatory final Skill reporting: keep an internal record during work of each exa
 
 For device testing, prefer an available authorized physical device. If none is available, automatically run the supported tests in a compatible Android emulator or iOS Simulator without asking or waiting for a device. If the local host cannot run the required ABI, use the configured compatible remote host. Label the runtime scope and distinguish real provider callbacks from Fake, test-network, and store evidence; report any remaining provider or runtime limitation after completing the tests that can run.
 
-Read the request, related Skills and relevant project memory. Use Task Analyze's opening brief to state the final result, observable acceptance criteria, feasibility, qualitative difficulty, known models, branch roles and actual dependencies before detailed execution.
+Read the request, related Skills and relevant project memory. Use Task Analyze's opening brief to state the final result, observable acceptance criteria, feasibility, qualitative difficulty, known models, branch roles and actual dependencies before detailed execution. For updates, follow `task-analyze-skill/SKILL.md#announce-edit-paths` before changing project files.
 
 Automatically name each Chat at most once, using a concise module, system, component or file name such as `Pantone Helper`, `WeatherManager` or `BOM System`. A creation-supplied or user-chosen title counts; retain the first confirmed naming record only in that Chat's own history. Later turns, resume and target changes preserve the current title; uncertain history skips automatic renaming. Only an explicit later human rename request overrides the lock without replacing the first record. Follow `task-analyze-skill/SKILL.md#correct-task-names`.
 

@@ -1,5 +1,7 @@
 # Workflow
 
+Start writes only after the [edit tree](../../../task-analyze-skill/SKILL.md#announce-edit-paths) covers the intended destinations and actions. Keep the internal cleanup plan separate.
+
 Before committing, [audit_staged_files](../../../workflow-skill/scripts/task_cache_cleanup.py) checks the actual index even for exempt media. [check_linear_history](../../../workflow-skill/scripts/check_linear_history.py) also checks every outgoing commit through the [credential guard](../../../code-skill/scripts/credential_guard.py). Deleting a secret in a later commit cannot clear the earlier finding.
 
 The index imports [task_artifact_paths.py](../../../workflow-skill/scripts/task_artifact_paths.py) before dispatch. Keep legacy host selection parseable on Python 3.9 and verify the real startup chain through [runtime tests](../../../management-skill/tests/test_skill_runtime.py).

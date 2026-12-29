@@ -27,7 +27,7 @@
           "file": "task-analyze-skill/SKILL.md",
           "symbol": "Complete action requests",
           "anchor": "## Complete action requests",
-          "summary": "Separate a question from a request for implementation and delivery."
+          "summary": "Separate questions from updates and announce the edit tree before implementation."
         },
         {
           "id": "routing-block",
@@ -55,8 +55,8 @@
             "management/index-scope",
             "management/index-startup"
           ],
-          "result": "Only the editable owner enters maintenance.",
-          "verify": "Compare a change request with a reference lookup and an unindexed current project.",
+          "result": "Only the editable owner enters maintenance. The linked tree shows affected paths and action emojis before edits.",
+          "verify": "Compare an update with a reference lookup and an unindexed project. Replay declared and inferred edit paths.",
           "pitfalls": [
             {
               "symptom": "A lookup asks to create an index.",
@@ -662,7 +662,7 @@
           "file": "prompt-skill/tests/test_prompt_contract.py",
           "symbol": "PromptContractTests action completion cases",
           "anchor": "def test_action_requests_require_delivery_and_recovery_before_stopping(self):",
-          "summary": "Locate the adjacent checks for upfront acceptance, recovery, limited questions and interim updates, evidenced blockers and verified delivery across execution entries."
+          "summary": "Check the pre-edit path tree, action labels, recovery and verified delivery."
         },
         {
           "id": "completion-entry-points",
@@ -696,7 +696,7 @@
             "completion-entry-points"
           ],
           "result": "The working entry retains recovery, user decisions and delivery expectations.",
-          "verify": "Run the prompt contract cases against the actual entry and its references."
+          "verify": "Run the prompt contract and edit-path cases. Verify the tree precedes writes and excludes scratch."
         }
       ]
     },

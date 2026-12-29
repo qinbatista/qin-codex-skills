@@ -66,6 +66,51 @@ class PromptContractTests(unittest.TestCase):
             with self.subTest(requirement=requirement):
                 self.assertIn(requirement, policy)
 
+    def test_edit_notice_is_reachable_before_work_from_all_entry_points(self):
+        root = SKILL_ROOT.parent
+        task = (root / "task-analyze-skill/SKILL.md").read_text(encoding="utf-8")
+        anchor = "#announce-edit-paths"
+        opening = task.split("## Complete action requests\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn(anchor, opening)
+        for path in ("workflow-skill/SKILL.md", "task-analyze-skill/references/global-skill-routing.md",
+                     "task-analyze-skill/assets/global-agents-entry-rule.md"):
+            with self.subTest(path=path):
+                text = (root / path).read_text(encoding="utf-8")
+                self.assertIn("SKILL.md" + anchor, text)
+                if path.startswith("workflow"):
+                    self.assertLess(text.index(anchor), text.index("Before implementation or payload writes"))
+
+    def test_edit_notice_covers_destinations_and_scope_changes(self):
+        task = (SKILL_ROOT.parent / "task-analyze-skill/SKILL.md").read_text(encoding="utf-8")
+        notice = task.split("## Announce edit paths\n", 1)[1].split("\n## ", 1)[0]
+        order = ["user's explicit path", "project's path rules", "bare filename",
+                 "search the actual source tree", "existing module", "new subfolder"]
+        for phrase in order:
+            self.assertIn(phrase, notice)
+        offsets = [notice.index(phrase) for phrase in order]
+        self.assertEqual(offsets, sorted(offsets))
+        for rule in ("before the first edit", "user-visible", "clickable", "absolute path",
+                     "root listing or missing guide is insufficient", "root only for root-owned work",
+                     "nearest existing parent", "create, edit, move or delete", "Cache", "new destination",
+                     "without waiting for approval", "read-only"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, notice)
+
+    def test_edit_tree_pairs_visible_actions_with_paths(self):
+        task = (SKILL_ROOT.parent / "task-analyze-skill/SKILL.md").read_text(encoding="utf-8")
+        notice = task.split("## Announce edit paths\n", 1)[1].split("\n## ", 1)[0]
+        for label in ("➕ Add", "✏️ Edit", "🗑️ Delete", "➡️ Move", "🏷️ Rename", "🔄 Regenerate"):
+            self.assertIn(label, notice)
+        self.assertIn("both paths with →", notice)
+        example = re.search(r"```text\n(.*?)\n```", notice, re.DOTALL)
+        self.assertIsNotNone(example)
+        tree = example.group(1).splitlines()
+        self.assertTrue(tree[0].startswith("📦 "))
+        self.assertTrue(any("├─ 📂 " in line for line in tree))
+        self.assertTrue(any("└─ " in line and "🧪" in line for line in tree))
+        for action in ("✏️ Edit", "➕ Add"):
+            self.assertTrue(any(action in line and " — " in line for line in tree))
+
     def test_action_requests_limit_questions_updates_and_blocker_reports(self):
         task_entry = (SKILL_ROOT.parent / "task-analyze-skill/SKILL.md").read_text(encoding="utf-8")
         policy = task_entry.split("## Complete action requests\n", 1)[1].split("\n## ", 1)[0]
